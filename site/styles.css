@@ -160,6 +160,8 @@ details:last-child { border-bottom: 1px solid var(--line); }
 summary { font-size: 16px; font-weight: 600; cursor: pointer; }
 details p { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
 code { font-size: 13px; }
+.brew { margin-top: 24px; overflow-wrap: anywhere; }
+.brew code { display: inline-block; margin: 4px 0; padding: 3px 8px; border-radius: 6px; background: var(--tile); color: var(--text); user-select: all; }
 
 /* End */
 .end img { width: 72px; height: 72px; }

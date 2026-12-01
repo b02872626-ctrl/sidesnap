@@ -6,6 +6,15 @@ find it again, drag it into any app, or mark it up.
 
 **Download:** https://sidesnap.typewellapp.workers.dev
 
+Or with [Homebrew](https://brew.sh):
+
+```bash
+brew trust --cask b02872626-ctrl/tap/sidesnap
+brew install --cask b02872626-ctrl/tap/sidesnap
+```
+
+(Homebrew asks you to trust casks from outside its main list once.)
+
 - **⌥⇧S** select an area (press Space to pick a window instead), **⌥S** the
   whole screen, **⌥⇧T** copy the text or QR link in an area. You can change
   them in Settings.

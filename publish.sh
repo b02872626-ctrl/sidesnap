@@ -8,6 +8,7 @@
 #   6. puts feed + DMG into site/, updates the version text, deploys the site
 #   7. checks the live feed and download match what was built, then commits
 #      and tags the release
+#   8. points the Homebrew cask (github.com/b02872626-ctrl/homebrew-tap) at it
 #
 # usage: ./publish.sh            (build + publish)
 #        ./publish.sh --dry-run  (build + prepare everything, no deploy/commit)
@@ -109,5 +110,13 @@ git add Resources/Info.plist RELEASE_NOTES.md site/appcast.xml site/index.html
 git commit -q -m "Release Sidesnap $VERSION (build $BUILD)" || true
 git tag "v$VERSION"
 git push -q && git push -q origin "v$VERSION"
+
+# --- update the Homebrew cask (brew install --cask b02872626-ctrl/tap/sidesnap) ---
+TAP=$(mktemp -d)
+git clone -q https://github.com/b02872626-ctrl/homebrew-tap.git "$TAP"
+sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$WANT\"/" "$TAP/Casks/sidesnap.rb"
+git -C "$TAP" -c user.name=Sidesnap -c user.email="$(git config user.email)" commit -q -am "sidesnap $VERSION"
+git -C "$TAP" push -q
+rm -rf "$TAP"
 echo
 echo "Published Sidesnap $VERSION. Live feed and download match the build ($SIZE_MB MB)."

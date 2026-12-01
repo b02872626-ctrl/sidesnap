@@ -14,6 +14,9 @@ final class EdgeModel: ObservableObject {
     @Published var query = ""
     @Published var results: [ShelfItem] = []   // what the stack shows, newest first
     @Published var selected: Set<UUID> = []
+    @Published var selecting = false            // the Select button: clicks tick instead of copy
+    /// Picking screenshots, whether from the Select button or ⌘-click.
+    var picking: Bool { selecting || !selected.isEmpty }
     @Published var hoveredID: UUID?
     @Published var listHeight: CGFloat = 0     // the scrolling part of the stack
     var dragging = false
@@ -89,7 +92,7 @@ final class EdgeTabController {
         querySink = model.$query.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.refreshResults(); if self?.fanShown == true { self?.layoutFan() } }
         }
-        selectionSink = model.$selected.dropFirst().sink { [weak self] _ in
+        selectionSink = model.$selected.map { _ in () }.merge(with: model.$selecting.map { _ in () }).dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { if self?.fanShown == true { self?.layoutFan() } }
         }
         NotificationCenter.default.addObserver(forName: ShelfStore.changed, object: nil, queue: .main) { [weak self] _ in
@@ -198,7 +201,8 @@ final class EdgeTabController {
     // MARK: Pointer
 
     private func pointerMoved() {
-        guard !cardShowing, !store.items.isEmpty, tabPanel != nil else { return }
+        // Never pop out while a screenshot is being picked: the pointer is busy selecting.
+        guard !cardShowing, !store.items.isEmpty, tabPanel != nil, MenuIcon.shared.state != .capturing else { return }
         let p = NSEvent.mouseLocation
         let full = tabFrame(for: .tab)
         switch dock {
@@ -222,7 +226,7 @@ final class EdgeTabController {
                 leaveTimer?.invalidate(); leaveTimer = nil
                 clearIdle()
                 if !fanShown && overTab { showFan() }
-            } else if fanShown && model.query.isEmpty && model.selected.isEmpty && !model.dragging {
+            } else if fanShown && model.query.isEmpty && !model.picking && !model.dragging {
                 // Outside: close only if the pointer stays away for a moment.
                 if leaveTimer == nil {
                     leaveTimer = Timer.scheduledTimer(withTimeInterval: Self.forgiveDelay, repeats: false) { [weak self] _ in
@@ -231,7 +235,7 @@ final class EdgeTabController {
                         let q = NSEvent.mouseLocation
                         let back = self.fanPanel.frame.insetBy(dx: -m, dy: -m).contains(q)
                             || self.tabFrame(for: .tab).insetBy(dx: -m, dy: -m).contains(q)
-                        if !back && self.model.selected.isEmpty && self.model.query.isEmpty && !self.model.dragging {
+                        if !back && !self.model.picking && self.model.query.isEmpty && !self.model.dragging {
                             self.hideFan()
                             self.touch()
                         }
@@ -246,6 +250,7 @@ final class EdgeTabController {
         if dock == .tab && !cardShowing && Prefs.sliverAfter > 0 {
             model.query = ""
             model.selected = []
+            model.selecting = false
             hideFan()
             setDock(.sliver)
         }
@@ -255,13 +260,14 @@ final class EdgeTabController {
         if model.selected.contains(item.id) { model.selected.remove(item.id) } else { model.selected.insert(item.id) }
     }
 
-    private func clearSelection() { model.selected = [] }
+    private func clearSelection() { model.selected = []; model.selecting = false }
 
     /// The selected screenshots, newest first.
     private func selectedItems() -> [ShelfItem] { store.items.filter { model.selected.contains($0.id) } }
 
     private func closeSearch() {
         model.selected = []
+        model.selecting = false
         model.query = ""
         hideFan()
         touch()
@@ -285,7 +291,7 @@ final class EdgeTabController {
 
     private func layoutFan() {
         let count = CGFloat(max(model.results.count, 1))
-        let bar = model.selected.isEmpty ? 0 : 34 + Self.gap
+        let bar = !model.picking ? 0 : 34 + Self.gap
         let tab = tabFrame(for: .tab)
         let vf = screen.visibleFrame
         // Always a whole number of cards, so none is ever shown cut in half.
@@ -423,7 +429,7 @@ struct EdgeFanView: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: EdgeTabController.gap) {
-            if !model.selected.isEmpty { selectionBar }
+            if model.picking { selectionBar }
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
@@ -436,6 +442,11 @@ struct EdgeFanView: View {
                     Button { model.query = "" } label: {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.secondary)
                     }.buttonStyle(.plain).help("Clear search")
+                }
+                if !model.picking {
+                    Button("Select") { model.selecting = true }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .help("Select several screenshots to copy, save or remove")
                 }
             }
             .padding(.horizontal, 10)
@@ -495,12 +506,14 @@ struct EdgeFanView: View {
     private var selectionBar: some View {
         let items = actions.selection()
         return HStack(spacing: 2) {
-            Text("\(items.count) selected").font(.system(size: 12, weight: .semibold)).padding(.leading, 6)
+            Text(items.isEmpty ? "Click screenshots to select" : "\(items.count) selected").font(.system(size: 12, weight: .semibold)).padding(.leading, 6)
             Spacer(minLength: 4)
-            IconButton(symbol: "doc.on.doc", help: "Copy all", action: { actions.copy(items) })
-            IconButton(symbol: "square.and.arrow.down", help: "Save all as files", action: { actions.save(items) })
-            IconButton(symbol: items.allSatisfy(\.isPinned) ? "pin.slash" : "pin", help: "Pin or unpin", action: { actions.pin(items) })
-            IconButton(symbol: "trash", help: "Remove from shelf", action: { actions.remove(items) })
+            if !items.isEmpty {
+                IconButton(symbol: "doc.on.doc", help: "Copy all", action: { actions.copy(items) })
+                IconButton(symbol: "square.and.arrow.down", help: "Save all as files", action: { actions.save(items) })
+                IconButton(symbol: items.allSatisfy(\.isPinned) ? "pin.slash" : "pin", help: "Pin or unpin", action: { actions.pin(items) })
+                IconButton(symbol: "trash", help: "Remove from shelf", action: { actions.remove(items) })
+            }
             IconButton(symbol: "xmark", help: "Done", action: actions.clearSelection)
         }
         .padding(.horizontal, 4)
@@ -660,7 +673,7 @@ final class ThumbEventView: NSView, NSDraggingSource {
         } else if event.clickCount == 2 {
             actions.edit(item)
         } else if event.clickCount == 1 {
-            if model?.selected.isEmpty == false { actions.toggleSelect(item) } else { actions.copy([item]) }
+            if model?.picking == true { actions.toggleSelect(item) } else { actions.copy([item]) }
         }
     }
 

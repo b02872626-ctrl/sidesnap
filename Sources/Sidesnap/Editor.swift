@@ -5,7 +5,7 @@ import CoreImage
 // MARK: - Model
 
 enum Tool: String, CaseIterable {
-    case select, arrow, text, bubble, box, blur, highlight, pen, step, crop
+    case select, arrow, text, bubble, box, blur, highlight, pen, step, crop, readText
 
     var key: String {
         switch self {
@@ -19,6 +19,7 @@ enum Tool: String, CaseIterable {
         case .pen: return "P"
         case .step: return "N"
         case .crop: return "C"
+        case .readText: return "O"
         }
     }
     var name: String {
@@ -33,6 +34,7 @@ enum Tool: String, CaseIterable {
         case .pen: return "Pen"
         case .step: return "Numbered step"
         case .crop: return "Crop"
+        case .readText: return "Copy text from an area"
         }
     }
     var symbol: String {
@@ -47,6 +49,7 @@ enum Tool: String, CaseIterable {
         case .pen: return "pencil.tip"
         case .step: return "1.circle"
         case .crop: return "crop"
+        case .readText: return "text.viewfinder"
         }
     }
 }
@@ -102,6 +105,9 @@ final class EditorModel: ObservableObject {
     @Published var selected: UUID?
     @Published var draft: Mark?
     @Published var cropDraft: CGRect?
+    @Published var readDraft: CGRect?
+    /// Copies the text inside an area of the screenshot (set by the window).
+    var readText: ((CGRect) -> Void)?
     @Published var editingText: UUID?
     @Published var hoverHex = "—"
     @Published var zoom: CGFloat = 1
@@ -248,6 +254,9 @@ struct MarkupLayer: View {
                 if showUI {
                     if let id = model.selected, let m = model.marks.first(where: { $0.id == id }) { drawSelection(m, &ctx) }
                     if let c = model.cropDraft ?? model.crop { drawCrop(c, &ctx) }
+                    if let r = model.readDraft {
+                        ctx.stroke(Path(r), with: .color(.white), style: StrokeStyle(lineWidth: 1.5 * u, dash: [6 * u, 4 * u]))
+                    }
                 }
             }
         }
@@ -397,10 +406,10 @@ final class EditorController: NSObject, NSWindowDelegate {
         w.backgroundColor = .black
         w.delegate = self
         w.contentView = NSHostingView(rootView: EditorView(model: model, actions: EditorActions(
-            copy: { [weak self, weak model] in if let model { self?.copy(model) } },
+            copy: { [weak self, weak model, weak w] in if let model { self?.copy(model, closing: w) } },
             save: { [weak self, weak model] in if let model { self?.save(model) } },
-            pin: { [weak self, weak model] in if let model { self?.togglePin(model) } },
-            copyText: { [weak self, weak model] in if let model { self?.copyText(model) } })))
+            pin: { [weak self, weak model] in if let model { self?.togglePin(model) } })))
+        model.readText = { [weak self, weak model] rect in if let model { self?.copyText(model, in: rect) } }
         w.center()
         windows[item.id] = w
         models[ObjectIdentifier(w)] = model
@@ -422,10 +431,11 @@ final class EditorController: NSObject, NSWindowDelegate {
         return out
     }
 
-    private func copy(_ model: EditorModel) {
+    /// Copies the edited picture and closes the editor: copying means you're done.
+    private func copy(_ model: EditorModel, closing w: NSWindow?) {
         guard let out = bake(model) else { return }
         ShelfStore.copyToClipboard(NSImage(cgImage: out, size: NSSize(width: CGFloat(out.width) / model.scale, height: CGFloat(out.height) / model.scale)))
-        flash(model, "Copied")
+        w?.close()
     }
 
     private func save(_ model: EditorModel) {
@@ -434,9 +444,10 @@ final class EditorController: NSObject, NSWindowDelegate {
         flash(model, store.saveToPictures(item) == nil ? "Couldn't save" : "Saved")
     }
 
-    /// Copies the words in the screenshot (the original, so marks don't get in the way).
-    private func copyText(_ model: EditorModel) {
-        TextReader.read(model.base) { [weak self, weak model] found in
+    /// Copies the words inside an area of the original (so marks don't get in the way).
+    private func copyText(_ model: EditorModel, in rect: CGRect) {
+        guard let part = model.base.cropping(to: rect.integral) else { return }
+        TextReader.read(part) { [weak self, weak model] found in
             guard let model else { return }
             switch found {
             case let .text(t), let .qr(t):
@@ -478,7 +489,7 @@ final class EditorController: NSObject, NSWindowDelegate {
         let ch = (e.charactersIgnoringModifiers ?? "").lowercased()
         if cmd {
             switch ch {
-            case "c": if e.modifierFlags.contains(.shift) { copyText(model) } else { copy(model) }
+            case "c": copy(model, closing: w)                     // ⌘C and ⇧⌘C
             case "s": save(model)
             case "z": model.undo()
             case "p": togglePin(model)
@@ -523,7 +534,6 @@ struct EditorActions {
     let copy: () -> Void
     let save: () -> Void
     let pin: () -> Void
-    let copyText: () -> Void
 }
 
 struct EditorView: View {
@@ -555,7 +565,6 @@ struct EditorView: View {
             ToolButton(symbol: "doc.on.doc", label: "Copy", key: "⌘C", on: false, action: actions.copy)
             ToolButton(symbol: "square.and.arrow.down", label: "Save as a file", key: "⌘S", on: false, action: actions.save)
             ToolButton(symbol: model.pinned ? "pin.fill" : "pin", label: "Pin", key: "⌘P", on: model.pinned, action: actions.pin)
-            ToolButton(symbol: "text.viewfinder", label: "Copy Text", key: "⇧⌘C", on: false, action: actions.copyText)
             divider
             ForEach(Tool.allCases, id: \.self) { t in
                 ToolButton(symbol: t.symbol, label: t.name, key: t.key, on: model.tool == t) {
@@ -738,6 +747,8 @@ struct EditorCanvas: View {
             model.draft?.points.append(p)
         case .crop:
             model.cropDraft = CGRect(x: min(s.x, p.x), y: min(s.y, p.y), width: abs(p.x - s.x), height: abs(p.y - s.y))
+        case .readText:
+            model.readDraft = CGRect(x: min(s.x, p.x), y: min(s.y, p.y), width: abs(p.x - s.x), height: abs(p.y - s.y))
         case .text, .step, .bubble:
             break
         }
@@ -778,6 +789,9 @@ struct EditorCanvas: View {
         case .crop:
             if let c = model.cropDraft, c.width > 8, c.height > 8 { model.snapshot(); model.crop = c }
             model.cropDraft = nil
+        case .readText:
+            if let r = model.readDraft, r.width > 8, r.height > 8 { model.readText?(r) }
+            model.readDraft = nil
         case .select:
             break
         default:

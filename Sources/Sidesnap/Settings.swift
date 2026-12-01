@@ -187,7 +187,7 @@ struct ShortcutsPane: View {
     private let editorKeys: [(String, String)] = [
         ("Select", "V"), ("Arrow", "A"), ("Text", "T"), ("Speech bubble", "U"), ("Box", "R"),
         ("Blur", "B"), ("Highlight", "H"), ("Pen", "P"), ("Numbered step", "N"), ("Crop", "C"),
-        ("Copy", "⌘C"), ("Copy the text in it", "⇧⌘C"), ("Save", "⌘S"), ("Pin", "⌘P"), ("Undo", "⌘Z"),
+        ("Copy and close", "⌘C or ⇧⌘C"), ("Copy text from an area", "O"), ("Save", "⌘S"), ("Pin", "⌘P"), ("Undo", "⌘Z"),
         ("Remove the selected mark", "Delete"), ("Copy the color under the pointer", "Tab"),
     ]
 

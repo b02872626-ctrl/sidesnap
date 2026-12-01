@@ -19,6 +19,8 @@ final class CaptureController {
     private var overlays: [SelectionWindow] = []
     private var previousApp: NSRunningApplication?
     private var pickingMode: CaptureMode = .area
+    /// Stills of every display taken when the picker opened, so the screen stays frozen while you select.
+    private var frozen: [CGDirectDisplayID: CGImage] = [:]
 
     init(store: ShelfStore, onCaptured: @escaping (ShelfItem, NSRect) -> Void) {
         self.store = store
@@ -26,7 +28,7 @@ final class CaptureController {
     }
 
     func start(_ mode: CaptureMode) {
-        guard overlays.isEmpty else { return }
+        guard overlays.isEmpty, MenuIcon.shared.state != .capturing else { return }
         guard Permission.hasAccess else { Permission.showMissingAlert(); return }
         switch mode {
         case .full:
@@ -44,16 +46,32 @@ final class CaptureController {
         MenuIcon.shared.state = .capturing
         previousApp = NSWorkspace.shared.frontmostApplication
         let windows = Self.onScreenWindows()
-        for screen in NSScreen.screens {
-            let w = SelectionWindow(screen: screen, mode: mode, windows: windows) { [weak self] result in
-                self?.finishPicking(result)
+        Task { @MainActor in
+            // Take the stills before Sidesnap comes forward, so open popups and menus are still there.
+            var stills: [CGDirectDisplayID: CGImage] = [:]
+            for screen in NSScreen.screens {
+                stills[screen.displayID] = try? await self.pixels(of: screen.frame, on: screen)
             }
-            overlays.append(w)
+            self.frozen = stills
+            for screen in NSScreen.screens {
+                let w = SelectionWindow(screen: screen, mode: mode, windows: windows,
+                                        still: stills[screen.displayID]) { [weak self] result in
+                    self?.finishPicking(result)
+                }
+                self.overlays.append(w)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            for w in self.overlays { w.orderFrontRegardless() }
+            let mouse = NSEvent.mouseLocation
+            (self.overlays.first { $0.frame.contains(mouse) } ?? self.overlays.first)?.makeKey()
         }
-        NSApp.activate(ignoringOtherApps: true)
-        for w in overlays { w.orderFrontRegardless() }
-        let mouse = NSEvent.mouseLocation
-        (overlays.first { $0.frame.contains(mouse) } ?? overlays.first)?.makeKey()
+    }
+
+    /// The part of a display still that covers `rect` (global coordinates).
+    static func crop(_ still: CGImage, to rect: NSRect, on screen: NSScreen) -> CGImage? {
+        let k = CGFloat(still.width) / screen.frame.width
+        return still.cropping(to: CGRect(x: (rect.minX - screen.frame.minX) * k, y: (screen.frame.maxY - rect.maxY) * k,
+                                         width: rect.width * k, height: rect.height * k).integral)
     }
 
     private func finishPicking(_ result: SelectionResult) {
@@ -61,26 +79,36 @@ final class CaptureController {
         overlays.removeAll()
         previousApp?.activate()
         MenuIcon.shared.state = .ready
+        let stills = frozen
+        frozen = [:]
+        func still(_ r: NSRect, _ s: NSScreen) -> CGImage? { stills[s.displayID].flatMap { Self.crop($0, to: r, on: s) } }
         switch result {
         case .cancelled:
             break
         case let .area(rect, screen) where pickingMode == .text:
-            grabText(rect, on: screen)
+            grabText(rect, on: screen, still: still(rect, screen))
         case let .area(rect, screen):
             let app = Self.onScreenWindows().first { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }?.appName
-            grabArea(rect, on: screen, kind: "Area", title: app ?? "Screenshot")
+            grabArea(rect, on: screen, kind: "Area", title: app ?? "Screenshot", still: still(rect, screen))
         case let .window(win):
-            grabWindow(win)
+            // From the frozen picture, as it looked when you pressed the shortcut.
+            if let s = NSScreen.screens.first(where: { $0.frame.intersects(win.frame) }),
+               let img = still(win.frame.intersection(s.frame), s) {
+                deliver(img, kind: "Window", title: win.appName, from: win.frame)
+            } else {
+                grabWindow(win)
+            }
         }
     }
 
     // MARK: Grabbing pixels
 
     /// Copies the text (or QR code) inside an area to the clipboard. Nothing goes on the shelf.
-    private func grabText(_ rect: NSRect, on screen: NSScreen) {
+    private func grabText(_ rect: NSRect, on screen: NSScreen, still: CGImage? = nil) {
         Task { @MainActor in
             do {
-                let image = try await self.pixels(of: rect, on: screen)
+                var image: CGImage
+                if let still { image = still } else { image = try await self.pixels(of: rect, on: screen) }
                 TextReader.read(image) { found in
                     switch found {
                     case let .qr(link):
@@ -127,23 +155,11 @@ final class CaptureController {
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
     }
 
-    private func grabArea(_ rect: NSRect, on screen: NSScreen, kind: String, title: String) {
+    private func grabArea(_ rect: NSRect, on screen: NSScreen, kind: String, title: String, still: CGImage? = nil) {
         Task { @MainActor in
             do {
-                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                guard let display = content.displays.first(where: { $0.displayID == screen.displayID }) else { return }
-                // Never capture Sidesnap's own card, tab or picker.
-                let me = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-                let filter = SCContentFilter(display: display, excludingApplications: me, exceptingWindows: [])
-                let cfg = SCStreamConfiguration()
-                let scale = screen.backingScaleFactor
-                cfg.sourceRect = CGRect(x: rect.minX - screen.frame.minX,
-                                        y: screen.frame.maxY - rect.maxY,
-                                        width: rect.width, height: rect.height)
-                cfg.width = Int(rect.width * scale)
-                cfg.height = Int(rect.height * scale)
-                cfg.showsCursor = false
-                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
+                var image: CGImage
+                if let still { image = still } else { image = try await self.pixels(of: rect, on: screen) }
                 self.deliver(image, kind: kind, title: title, from: rect)
             } catch {
                 NSSound.beep()
@@ -230,7 +246,7 @@ enum SelectionResult {
 
 /// A clear full-screen window over one display that draws the dimmed picker.
 final class SelectionWindow: NSWindow {
-    init(screen: NSScreen, mode: CaptureMode, windows: [ScreenWindow], done: @escaping (SelectionResult) -> Void) {
+    init(screen: NSScreen, mode: CaptureMode, windows: [ScreenWindow], still: CGImage?, done: @escaping (SelectionResult) -> Void) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         level = .screenSaver
         isOpaque = false
@@ -241,7 +257,7 @@ final class SelectionWindow: NSWindow {
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         setFrame(screen.frame, display: false)
-        contentView = SelectionView(screen: screen, mode: mode, windows: windows, done: done)
+        contentView = SelectionView(screen: screen, mode: mode, windows: windows, still: still, done: done)
     }
     override var canBecomeKey: Bool { true }
 }
@@ -251,11 +267,13 @@ final class SelectionView: NSView {
     private var mode: CaptureMode
     private let windows: [ScreenWindow]
     private let done: (SelectionResult) -> Void
+    private let still: CGImage?
     private var start: NSPoint?
     private var current: NSPoint?
     private var hovered: ScreenWindow?
 
-    init(screen: NSScreen, mode: CaptureMode, windows: [ScreenWindow], done: @escaping (SelectionResult) -> Void) {
+    init(screen: NSScreen, mode: CaptureMode, windows: [ScreenWindow], still: CGImage?, done: @escaping (SelectionResult) -> Void) {
+        self.still = still
         self.screen = screen
         self.mode = mode
         self.windows = windows
@@ -331,6 +349,7 @@ final class SelectionView: NSView {
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        if let still { NSGraphicsContext.current?.cgContext.draw(still, in: bounds) }
         let dim = NSColor.black.withAlphaComponent(mode != .window ? 0.38 : 0.2)
         if mode != .window, let sel = selection {
             let path = NSBezierPath(rect: bounds)

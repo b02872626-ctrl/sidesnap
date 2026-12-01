@@ -3,6 +3,13 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.2
+- The screen freezes the moment you press a capture shortcut, so open menus and popups stay put while you select.
+- Copying in the editor (⌘C, ⇧⌘C or the Copy button) now closes it.
+- New editor tool: drag over part of a screenshot to copy just the text in that area (O).
+- The edge tab no longer pops out while you're selecting a screenshot.
+- A Select button in the stack lets you pick several screenshots and remove them at once.
+
 ## 1.0.1
 - Fixed the edge tab popping back out by itself after you clicked somewhere else.
 

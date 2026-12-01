@@ -3,6 +3,12 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.4
+- One Text tool (T), like Shottr: click for a label, or drag for a label with a pointer to what you dragged from. It replaces the Speech bubble tool.
+- Labels no longer jump or change size when you start or stop typing, and they grow smoothly as you type.
+- Drag a pointer's round tip to aim it somewhere else. Moving the label leaves the tip where it was.
+- Draw or type past the edge of a screenshot and the picture grows to fit, filled with the color along its edge.
+
 ## 1.0.3
 - Capture shortcuts now work while Sidesnap's menu is open, and the menu shows up in the screenshot.
 - An on/off switch at the top of the menu. Off turns off the shortcuts and the edge tab until you switch it back on.

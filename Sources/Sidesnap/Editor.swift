@@ -5,14 +5,13 @@ import CoreImage
 // MARK: - Model
 
 enum Tool: String, CaseIterable {
-    case select, arrow, text, bubble, box, blur, highlight, pen, step, crop, readText
+    case select, arrow, text, box, blur, highlight, pen, step, crop, readText
 
     var key: String {
         switch self {
         case .select: return "V"
         case .arrow: return "A"
         case .text: return "T"
-        case .bubble: return "U"
         case .box: return "R"
         case .blur: return "B"
         case .highlight: return "H"
@@ -26,8 +25,7 @@ enum Tool: String, CaseIterable {
         switch self {
         case .select: return "Select"
         case .arrow: return "Arrow"
-        case .text: return "Text"
-        case .bubble: return "Speech bubble"
+        case .text: return "Text (drag for a pointer)"
         case .box: return "Box"
         case .blur: return "Blur"
         case .highlight: return "Highlight"
@@ -42,7 +40,6 @@ enum Tool: String, CaseIterable {
         case .select: return "cursorarrow"
         case .arrow: return "arrow.up.left"
         case .text: return "textformat"
-        case .bubble: return "bubble.left"
         case .box: return "rectangle"
         case .blur: return "circle.grid.3x3"
         case .highlight: return "highlighter"
@@ -77,6 +74,11 @@ struct Mark: Identifiable, Codable {
         b.x += d.width; b.y += d.height
         points = points.map { CGPoint(x: $0.x + d.width, y: $0.y + d.height) }
     }
+
+    /// Dragging a label with a pointer moves only the label; the pointer's tip stays on its target.
+    mutating func drag(by d: CGSize) {
+        if kind == .bubble { b.x += d.width; b.y += d.height } else { move(by: d) }
+    }
 }
 
 enum Palette {
@@ -109,6 +111,12 @@ final class EditorModel: ObservableObject {
     /// Copies the text inside an area of the screenshot (set by the window).
     var readText: ((CGRect) -> Void)?
     @Published var editingText: UUID?
+    /// The words in the open text box, so its label grows live as you type.
+    @Published var draftText = ""
+    /// What the editor shows: the picture plus room around it to draw into.
+    @Published var world: CGRect = .zero
+    /// Fills the space a drawing adds past the screenshot's edges.
+    let edgeColor: Color
     @Published var hoverHex = "—"
     @Published var zoom: CGFloat = 1
     @Published var note: String?
@@ -125,7 +133,85 @@ final class EditorModel: ObservableObject {
         scale = max(1, CGFloat(image.width) / max(pointWidth, 1))
         pixelated = Self.pixelate(image)
         rep = NSBitmapImageRep(cgImage: image)
+        edgeColor = Self.edgeColor(rep)
         pinned = item.isPinned
+        refreshWorld()
+    }
+
+    var imageRect: CGRect { CGRect(origin: .zero, size: pixelSize) }
+
+    /// The finished picture's area: the screenshot plus anything drawn past its
+    /// edges (with a little breathing room), at most 6,000pt each way, like Shottr.
+    var canvas: CGRect {
+        var r = imageRect
+        for m in marks where m.kind != .blur { r = r.union(bounds(m)) }
+        let room = 12 * unit, img = imageRect
+        if r.minX < img.minX { r.origin.x -= room; r.size.width += room }
+        if r.minY < img.minY { r.origin.y -= room; r.size.height += room }
+        if r.maxX > img.maxX { r.size.width += room }
+        if r.maxY > img.maxY { r.size.height += room }
+        return r.intersection(img.insetBy(dx: -6000 * unit, dy: -6000 * unit)).integral
+    }
+
+    /// What Copy and Save produce: the crop if one is set, else the whole canvas.
+    var outputRect: CGRect {
+        if let c = crop?.intersection(canvas).integral, c.width > 4, c.height > 4 { return c }
+        return canvas
+    }
+
+    /// Closes the open label, keeping its words (an empty label is removed).
+    func finishText() {
+        guard let id = editingText, let i = marks.firstIndex(where: { $0.id == id }) else { return }
+        let t = draftText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !marks[i].text.isEmpty && t != marks[i].text { snapshot() }   // new labels already have their undo step
+        if t.isEmpty { marks.remove(at: i) } else { marks[i].text = t }
+        editingText = nil
+        draftText = ""
+        dirty = true
+        refreshWorld()
+    }
+
+    /// Call after a gesture ends (not during one, so the view doesn't rescale under the pointer).
+    func refreshWorld() {
+        let margin = max(48 * unit, 0.06 * max(pixelSize.width, pixelSize.height))
+        let w = canvas.insetBy(dx: -margin, dy: -margin).integral
+        if w != world { world = w }
+    }
+
+    /// Everything a mark paints, in image pixels.
+    func bounds(_ m: Mark) -> CGRect {
+        let w = Self.strokeWidth(m.size) * unit
+        switch m.kind {
+        case .pen:
+            let xs = m.points.map(\.x), ys = m.points.map(\.y)
+            return CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0),
+                          height: (ys.max() ?? 0) - (ys.min() ?? 0)).insetBy(dx: -w / 2, dy: -w / 2)
+        case .text: return textBox(m)
+        case .bubble: return textBox(m).union(CGRect(origin: m.a, size: .zero))
+        case .step:
+            let r = Self.stepRadius(m.size) * unit
+            return CGRect(x: m.a.x - r, y: m.a.y - r, width: r * 2, height: r * 2)
+        case .arrow:
+            let pad = max(w * 4, 12 * unit) * 0.5 + w
+            return m.rect.insetBy(dx: -pad, dy: -pad)
+        case .box: return m.rect.insetBy(dx: -w / 2, dy: -w / 2)
+        case .blur, .highlight: return m.rect
+        }
+    }
+
+    /// The average color along the screenshot's border.
+    static func edgeColor(_ rep: NSBitmapImageRep) -> Color {
+        let w = rep.pixelsWide, h = rep.pixelsHigh
+        var r = 0.0, g = 0.0, b = 0.0, n = 0.0
+        func add(_ x: Int, _ y: Int) {
+            guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return }
+            r += c.redComponent; g += c.greenComponent; b += c.blueComponent; n += 1
+        }
+        let step = max(1, (w + h) / 200)
+        for x in stride(from: 0, to: w, by: step) { add(x, 0); add(x, h - 1) }
+        for y in stride(from: 0, to: h, by: step) { add(0, y); add(w - 1, y) }
+        guard n > 0 else { return .white }
+        return Color(.sRGB, red: r / n, green: g / n, blue: b / n)
     }
 
     var nextStep: Int { (marks.filter { $0.kind == .step }.map(\.number).max() ?? 0) + 1 }
@@ -141,6 +227,7 @@ final class EditorModel: ObservableObject {
         marks = last.0
         crop = last.1
         selected = nil
+        refreshWorld()
     }
 
     func deleteSelected() {
@@ -148,6 +235,7 @@ final class EditorModel: ObservableObject {
         snapshot()
         marks.removeAll { $0.id == id }
         selected = nil
+        refreshWorld()
     }
 
     func setColor(_ c: Int) {
@@ -167,20 +255,7 @@ final class EditorModel: ObservableObject {
     func hit(_ p: CGPoint) -> UUID? {
         let pad = 8 * unit
         for m in marks.reversed() {
-            var r: CGRect
-            switch m.kind {
-            case .pen:
-                let xs = m.points.map(\.x), ys = m.points.map(\.y)
-                r = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0,
-                           width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
-            case .text, .bubble:
-                r = textBox(m)
-            case .step:
-                let rad = Self.stepRadius(m.size) * unit
-                r = CGRect(x: m.a.x - rad, y: m.a.y - rad, width: rad * 2, height: rad * 2)
-            default:
-                r = m.rect
-            }
+            let r = [.text, .bubble].contains(m.kind) ? textBox(m) : bounds(m)
             if r.insetBy(dx: -pad, dy: -pad).contains(p) { return m.id }
         }
         return nil
@@ -195,19 +270,29 @@ final class EditorModel: ObservableObject {
 
     static func strokeWidth(_ s: Int) -> CGFloat { [2, 4, 7][s] }
 
-    /// Size of a text or bubble box (several lines allowed), in image pixels.
+    // Typing, the screen and the export all lay words out with these, so a
+    // label never jumps or resizes when you click in or out of it.
+    static func labelFont(_ fs: CGFloat) -> NSFont { .systemFont(ofSize: fs, weight: .bold) }
+    static func labelInk(_ color: Int) -> NSColor { color == 3 ? .black : .white }
+    static func labelPad(_ fs: CGFloat) -> CGSize { CGSize(width: fs * 0.5, height: fs * 0.28) }
+    static func labelRadius(_ fs: CGFloat) -> CGFloat { fs * 0.4 }
+
+    /// Size of a label (several lines allowed), in image pixels.
     static func textBoxSize(_ text: String, size: Int, unit: CGFloat) -> CGSize {
         let fs = fontSize(size) * unit
-        let str = (text.isEmpty ? " " : text) as NSString
-        let r = str.boundingRect(with: CGSize(width: 100_000, height: 100_000), options: [.usesLineFragmentOrigin],
-                                 attributes: [.font: NSFont.systemFont(ofSize: fs, weight: .bold)])
-        return CGSize(width: ceil(r.width) + fs * 0.9, height: ceil(r.height) + fs * 0.5)
+        // An empty last line (just pressed Return) still takes room.
+        let str = text.isEmpty || text.hasSuffix("\n") ? text + " " : text
+        let r = NSAttributedString(string: str, attributes: [.font: labelFont(fs)])
+            .boundingRect(with: CGSize(width: 100_000, height: 100_000), options: [.usesLineFragmentOrigin])
+        let pad = labelPad(fs)
+        return CGSize(width: ceil(r.width) + pad.width * 2, height: ceil(r.height) + pad.height * 2)
     }
 
-    /// Where the words sit: a text label at its point, a bubble at its box (the point is the tail).
-    func textBox(_ m: Mark, text: String? = nil) -> CGRect {
+    /// Where a label sits: a plain label at its point, one with a pointer at b (a is the pointer's tip).
+    func textBox(_ m: Mark) -> CGRect {
         let origin = m.kind == .bubble ? m.b : m.a
-        return CGRect(origin: origin, size: Self.textBoxSize(text ?? m.text, size: m.size, unit: unit))
+        let text = m.id == editingText ? draftText : m.text
+        return CGRect(origin: origin, size: Self.textBoxSize(text, size: m.size, unit: unit))
     }
     static func fontSize(_ s: Int) -> CGFloat { [13, 18, 26][s] }
     static func stepRadius(_ s: Int) -> CGFloat { [10, 13, 17][s] }
@@ -224,13 +309,12 @@ final class EditorModel: ObservableObject {
     /// The finished picture: base + marks, cropped if a crop is set.
     @MainActor
     func render() -> CGImage? {
-        let view = MarkupLayer(model: self, showUI: false)
-            .frame(width: pixelSize.width, height: pixelSize.height)
+        let area = outputRect
+        let view = MarkupLayer(model: self, showUI: false, area: area, k: 1)
+            .frame(width: area.width, height: area.height)
         let r = ImageRenderer(content: view)
         r.scale = 1
-        guard let full = r.cgImage else { return nil }
-        if let c = crop?.integral, c.width > 4, c.height > 4 { return full.cropping(to: c) ?? full }
-        return full
+        return r.cgImage
     }
 }
 
@@ -239,36 +323,48 @@ final class EditorModel: ObservableObject {
 struct MarkupLayer: View {
     @ObservedObject var model: EditorModel
     var showUI: Bool
+    /// The part of the picture shown, in image pixels (it can reach past the screenshot).
+    var area: CGRect
+    /// Screen points per image pixel (1 when exporting).
+    var k: CGFloat
 
     var body: some View {
+        let canvas = model.canvas
         ZStack(alignment: .topLeading) {
+            // The space past the screenshot's edges, then the screenshot itself.
+            Rectangle().fill(model.edgeColor)
+                .frame(width: canvas.width * k, height: canvas.height * k)
+                .offset(x: (canvas.minX - area.minX) * k, y: (canvas.minY - area.minY) * k)
             Image(decorative: model.base, scale: 1)
                 .resizable()
-            Canvas { ctx, size in
-                let k = size.width / model.pixelSize.width
+                .frame(width: model.pixelSize.width * k, height: model.pixelSize.height * k)
+                .offset(x: -area.minX * k, y: -area.minY * k)
+            Canvas { ctx, _ in
                 ctx.scaleBy(x: k, y: k)
+                ctx.translateBy(x: -area.minX, y: -area.minY)
                 var all = model.marks
                 if let d = model.draft { all.append(d) }
                 for m in all where m.kind == .blur { drawBlur(m, &ctx) }
-                for m in all where m.kind != .blur && !(showUI && m.id == model.editingText) { draw(m, &ctx) }
+                for m in all where m.kind != .blur { draw(m, &ctx) }
                 if showUI {
                     if let id = model.selected, let m = model.marks.first(where: { $0.id == id }) { drawSelection(m, &ctx) }
                     if let c = model.cropDraft ?? model.crop { drawCrop(c, &ctx) }
                     if let r = model.readDraft {
-                        ctx.stroke(Path(r), with: .color(.white), style: StrokeStyle(lineWidth: 1.5 * u, dash: [6 * u, 4 * u]))
+                        ctx.stroke(Path(r), with: .color(.white), style: StrokeStyle(lineWidth: 1.5 / k, dash: [6 / k, 4 / k]))
                     }
                 }
             }
         }
+        .frame(width: area.width * k, height: area.height * k, alignment: .topLeading)
+        .clipped()
     }
 
     private var u: CGFloat { model.unit }
 
     private func drawBlur(_ m: Mark, _ ctx: inout GraphicsContext) {
         ctx.drawLayer { layer in
-            layer.clip(to: Path(roundedRect: m.rect, cornerRadius: 4 * u))
-            layer.draw(Image(decorative: model.pixelated, scale: 1),
-                       in: CGRect(origin: .zero, size: model.pixelSize))
+            layer.clip(to: Path(roundedRect: m.rect.intersection(model.imageRect), cornerRadius: 4 * u))
+            layer.draw(Image(decorative: model.pixelated, scale: 1), in: model.imageRect)
         }
     }
 
@@ -299,13 +395,22 @@ struct MarkupLayer: View {
             ctx.stroke(p, with: .color(color), style: style)
         case .text, .bubble:
             let fs = EditorModel.fontSize(m.size) * u
-            let fg: Color = m.color == 3 ? .black : .white
             let box = model.textBox(m)
-            var shape = Path(roundedRect: box, cornerRadius: fs * (m.kind == .bubble ? 0.6 : 0.3))
-            if m.kind == .bubble { shape.addPath(Self.tail(from: box, to: m.a, width: fs * 0.9)) }
-            ctx.fill(shape, with: .color(color))
-            let t = ctx.resolve(Text(m.text.isEmpty ? " " : m.text).font(.system(size: fs, weight: .bold)).foregroundColor(fg))
-            ctx.draw(t, at: CGPoint(x: box.minX + fs * 0.45, y: box.minY + fs * 0.25), anchor: .topLeading)
+            // Pointer and label are filled separately: as one path their overlap would cancel out.
+            if m.kind == .bubble, let tail = Self.pointer(from: box, to: m.a) { ctx.fill(tail, with: .color(color)) }
+            ctx.fill(Path(roundedRect: box, cornerRadius: EditorModel.labelRadius(fs)), with: .color(color))
+            // While typing, the text box on top shows the words.
+            if showUI && m.id == model.editingText { return }
+            let pad = EditorModel.labelPad(fs)
+            let words = NSAttributedString(string: m.text, attributes: [
+                .font: EditorModel.labelFont(fs), .foregroundColor: EditorModel.labelInk(m.color)])
+            ctx.withCGContext { cg in
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
+                words.draw(with: CGRect(x: box.minX + pad.width, y: box.minY + pad.height, width: 100_000, height: 100_000),
+                           options: [.usesLineFragmentOrigin])
+                NSGraphicsContext.restoreGraphicsState()
+            }
         case .step:
             let r = EditorModel.stepRadius(m.size) * u
             let c = CGRect(x: m.a.x - r, y: m.a.y - r, width: r * 2, height: r * 2)
@@ -319,48 +424,38 @@ struct MarkupLayer: View {
         }
     }
 
-    /// The little triangle from a bubble's edge to the point it talks about.
-    static func tail(from box: CGRect, to tip: CGPoint, width: CGFloat) -> Path {
+    /// A wedge from the label's middle to the tip; the label covers its wide end,
+    /// so it leaves the label smoothly at any angle.
+    static func pointer(from box: CGRect, to tip: CGPoint) -> Path? {
+        if box.insetBy(dx: -2, dy: -2).contains(tip) { return nil }
+        let c = CGPoint(x: box.midX, y: box.midY)
+        let dx = tip.x - c.x, dy = tip.y - c.y, len = hypot(dx, dy)
+        guard len > 0 else { return nil }
+        let half = min(box.width, box.height) * 0.32
+        let nx = -dy / len * half, ny = dx / len * half
         var p = Path()
-        if box.contains(tip) { return p }
-        let half = width / 2
-        let a: CGPoint, b: CGPoint
-        if tip.y > box.maxY || tip.y < box.minY {
-            let y = tip.y > box.maxY ? box.maxY - 1 : box.minY + 1
-            let x = min(max(tip.x, box.minX + width), box.maxX - width)
-            a = CGPoint(x: x - half, y: y); b = CGPoint(x: x + half, y: y)
-        } else {
-            let x = tip.x < box.minX ? box.minX + 1 : box.maxX - 1
-            let y = min(max(tip.y, box.minY + width), box.maxY - width)
-            a = CGPoint(x: x, y: y - half); b = CGPoint(x: x, y: y + half)
-        }
-        p.move(to: a); p.addLine(to: tip); p.addLine(to: b); p.closeSubpath()
+        p.move(to: CGPoint(x: c.x + nx, y: c.y + ny)); p.addLine(to: tip); p.addLine(to: CGPoint(x: c.x - nx, y: c.y - ny))
+        p.closeSubpath()
         return p
     }
 
     private func drawSelection(_ m: Mark, _ ctx: inout GraphicsContext) {
-        var r: CGRect
-        switch m.kind {
-        case .step:
-            let rad = EditorModel.stepRadius(m.size) * u
-            r = CGRect(x: m.a.x - rad, y: m.a.y - rad, width: rad * 2, height: rad * 2)
-        case .text, .bubble:
-            r = model.textBox(m)
-        case .pen:
-            let xs = m.points.map(\.x), ys = m.points.map(\.y)
-            r = CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
-        default:
-            r = m.rect
+        let r = ([.text, .bubble].contains(m.kind) ? model.textBox(m) : model.bounds(m)).insetBy(dx: -4 / k, dy: -4 / k)
+        ctx.stroke(Path(r), with: .color(.white), style: StrokeStyle(lineWidth: 1.2 / k, dash: [4 / k, 3 / k]))
+        if m.kind == .bubble {
+            // The pointer's tip: drag it to aim the label at something else.
+            let h = EditorCanvas.tipHandle / k
+            let dot = Path(ellipseIn: CGRect(x: m.a.x - h, y: m.a.y - h, width: h * 2, height: h * 2))
+            ctx.fill(dot, with: .color(.white))
+            ctx.stroke(dot, with: .color(.black.opacity(0.6)), lineWidth: 1 / k)
         }
-        r = r.insetBy(dx: -5 * u, dy: -5 * u)
-        ctx.stroke(Path(r), with: .color(.white), style: StrokeStyle(lineWidth: 1.2 * u, dash: [4 * u, 3 * u]))
     }
 
     private func drawCrop(_ c: CGRect, _ ctx: inout GraphicsContext) {
-        var outside = Path(CGRect(origin: .zero, size: model.pixelSize))
+        var outside = Path(area)
         outside.addRect(c)
         ctx.fill(outside, with: .color(.black.opacity(0.55)), style: FillStyle(eoFill: true))
-        ctx.stroke(Path(c), with: .color(.white), lineWidth: 1.5 * u)
+        ctx.stroke(Path(c), with: .color(.white), lineWidth: 1.5 / k)
     }
 }
 
@@ -387,9 +482,10 @@ final class EditorController: NSObject, NSWindowDelegate {
         if let saved = store.loadEdits(item.id) {
             model.marks = saved.marks
             model.crop = saved.crop
+            model.refreshWorld()
         }
 
-        let imgPts = CGSize(width: CGFloat(cg.width) / model.scale, height: CGFloat(cg.height) / model.scale)
+        let imgPts = CGSize(width: model.world.width / model.scale, height: model.world.height / model.scale)
         let vf = screen.visibleFrame
         let maxW = vf.width * 0.85, maxH = vf.height * 0.85 - 38
         let fit = min(1, maxW / imgPts.width, maxH / imgPts.height)
@@ -422,6 +518,7 @@ final class EditorController: NSObject, NSWindowDelegate {
 
     private func bake(_ model: EditorModel) -> CGImage? {
         // Always called from the main thread (buttons, keys, closing the window).
+        model.finishText()
         guard let out = MainActor.assumeIsolated({ model.render() }) else { return nil }
         if model.dirty {
             store.saveEdits(model.itemID, original: model.base,
@@ -446,7 +543,7 @@ final class EditorController: NSObject, NSWindowDelegate {
 
     /// Copies the words inside an area of the original (so marks don't get in the way).
     private func copyText(_ model: EditorModel, in rect: CGRect) {
-        guard let part = model.base.cropping(to: rect.integral) else { return }
+        guard let part = model.base.cropping(to: rect.intersection(model.imageRect).integral) else { return }
         TextReader.read(part) { [weak self, weak model] found in
             guard let model else { return }
             switch found {
@@ -544,16 +641,16 @@ struct EditorView: View {
         VStack(spacing: 0) {
             toolbar
             GeometryReader { geo in
-                let k = min(geo.size.width / model.pixelSize.width, geo.size.height / model.pixelSize.height,
-                            1 / model.scale)
-                let shown = CGSize(width: model.pixelSize.width * k, height: model.pixelSize.height * k)
+                let world = model.world
+                let k = min(geo.size.width / world.width, geo.size.height / world.height, 1 / model.scale)
                 ZStack {
                     Color.black
                     EditorCanvas(model: model, displayScale: k)
-                        .frame(width: shown.width, height: shown.height)
+                        .frame(width: world.width * k, height: world.height * k)
                 }
                 .onAppear { model.zoom = k * model.scale }
                 .onChange(of: geo.size) { _, _ in model.zoom = k * model.scale }
+                .onChange(of: model.world) { _, _ in model.zoom = k * model.scale }
             }
         }
         .background(Color.black)
@@ -598,7 +695,7 @@ struct EditorView: View {
                     .transition(.opacity)
             }
             readout(model.hoverHex, "Tab to copy")
-            readout("\(Int(model.pixelSize.width / model.scale))×\(Int(model.pixelSize.height / model.scale))", "Image size")
+            readout("\(Int(model.outputRect.width / model.scale))×\(Int(model.outputRect.height / model.scale))", "Image size")
             readout("\(Int((model.zoom * 100).rounded()))%", "Zoom")
         }
         .padding(.trailing, 12)
@@ -655,89 +752,104 @@ struct WindowDragArea: NSViewRepresentable {
 struct EditorCanvas: View {
     @ObservedObject var model: EditorModel
     let displayScale: CGFloat
-    @State private var dragStart: CGPoint?
-    @State private var moving: UUID?
-    @State private var lastMove: CGPoint?
-    @State private var textValue = ""
-    @State private var closedTextThisClick = false
-    @FocusState private var textFocused: Bool
+    /// Radius of a pointer's tip handle, in screen points.
+    static let tipHandle: CGFloat = 5
 
-    private func toPixels(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x / displayScale, y: p.y / displayScale) }
+    private enum Grab {
+        case move(UUID), tip(UUID)
+        var id: UUID { switch self { case let .move(id), let .tip(id): return id } }
+    }
+    @State private var dragStart: CGPoint?
+    @State private var grab: Grab?
+    @State private var wasSelected = false
+    @State private var moved = false
+    @State private var lastMove: CGPoint?
+    @State private var closedTextThisClick = false
+
+    private var k: CGFloat { displayScale }
+    private func toPixels(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x / k + model.world.minX, y: p.y / k + model.world.minY) }
 
     var body: some View {
         // The text box sits beside the drawing layer, not inside it, so the
         // drawing gesture never steals its clicks or keyboard focus.
         ZStack(alignment: .topLeading) {
-            MarkupLayer(model: model, showUI: true)
+            Color(white: 0.13)    // room to draw past the screenshot
+            MarkupLayer(model: model, showUI: true, area: model.world, k: k)
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     if case let .active(p) = phase { model.hoverHex = model.hex(at: toPixels(p)) }
                 }
                 .gesture(DragGesture(minimumDistance: 0).onChanged(changed).onEnded(ended))
             if let id = model.editingText, let m = model.marks.first(where: { $0.id == id }) {
-                let fs = EditorModel.fontSize(m.size) * model.unit * displayScale
-                let box = model.textBox(m, text: textValue + " ")
-                let fg: Color = m.color == 3 ? .black : .white
-                ZStack(alignment: .topLeading) {
-                    if m.kind == .bubble {
-                        MarkupLayer.tail(from: CGRect(x: box.minX * displayScale, y: box.minY * displayScale,
-                                                      width: box.width * displayScale, height: box.height * displayScale),
-                                         to: CGPoint(x: m.a.x * displayScale, y: m.a.y * displayScale), width: fs * 0.9)
-                            .fill(Palette.colors[m.color])
-                    }
-                    // A normal multi-line box: Return starts a new line,
-                    // Esc or a click elsewhere finishes.
-                    TextEditor(text: $textValue)
-                        .font(.system(size: fs, weight: .bold))
-                        .foregroundStyle(fg)
-                        .scrollContentBackground(.hidden)
-                        .scrollDisabled(true)
-                        .padding(.leading, fs * 0.45 - 5).padding(.top, fs * 0.25)
-                        .frame(width: box.width * displayScale + fs, height: box.height * displayScale)
-                        .background(RoundedRectangle(cornerRadius: fs * (m.kind == .bubble ? 0.6 : 0.3)).fill(Palette.colors[m.color]))
-                        .offset(x: box.minX * displayScale, y: box.minY * displayScale)
-                        .focused($textFocused)
-                        .onExitCommand { finishText() }
-                }
-                .onAppear {
-                    textValue = m.text
-                    // Focus after the box is on screen, or macOS ignores it.
-                    DispatchQueue.main.async { textFocused = true }
-                }
-                .id(id)
+                let fs = EditorModel.fontSize(m.size) * model.unit
+                let box = model.textBox(m)
+                let pad = EditorModel.labelPad(fs)
+                // Return starts a new line; Esc or a click elsewhere finishes.
+                LabelTextView(text: $model.draftText, font: EditorModel.labelFont(fs * k),
+                              ink: EditorModel.labelInk(m.color), done: { model.finishText() })
+                    .frame(width: (box.width - pad.width) * k, height: (box.height - pad.height * 2) * k)
+                    .offset(x: (box.minX + pad.width - model.world.minX) * k, y: (box.minY + pad.height - model.world.minY) * k)
+                    .id(id)
             }
         }
-        .onChange(of: model.editingText) { _, new in if new == nil { textFocused = false } }
-        .onChange(of: model.tool) { _, _ in if model.editingText != nil { finishText() } }
+        .clipped()
+        .onChange(of: model.tool) { _, _ in model.finishText() }
     }
 
-    private func finishText() {
-        guard let id = model.editingText, let i = model.marks.firstIndex(where: { $0.id == id }) else { return }
-        let t = textValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t.isEmpty { model.marks.remove(at: i) } else { model.marks[i].text = t }
-        model.editingText = nil
-        model.dirty = true
+    private func edit(_ id: UUID) {
+        model.draftText = model.marks.first { $0.id == id }?.text ?? ""
+        model.selected = nil
+        model.editingText = id
+    }
+
+    /// What a press picks up: a pointer's tip first, then whatever is under it.
+    private func grabAt(_ s: CGPoint) -> Grab? {
+        let reach = (Self.tipHandle + 5) / k
+        if let m = model.marks.last(where: { $0.kind == .bubble && hypot($0.a.x - s.x, $0.a.y - s.y) <= reach }) {
+            return .tip(m.id)
+        }
+        guard let id = model.hit(s), let m = model.marks.first(where: { $0.id == id }) else { return nil }
+        return model.tool == .select || [.text, .bubble].contains(m.kind) ? .move(id) : nil
+    }
+
+    /// A new label with a pointer from `tip`; it sits beside `p`, on the side away from the tip.
+    private func labelWithPointer(from tip: CGPoint, at p: CGPoint) -> Mark {
+        let size = EditorModel.textBoxSize("", size: model.size, unit: model.unit)
+        let x = p.x < tip.x ? p.x - size.width : p.x
+        return Mark(kind: .bubble, a: tip, b: CGPoint(x: x, y: p.y - size.height / 2), color: model.color, size: model.size)
     }
 
     private func changed(_ v: DragGesture.Value) {
         let p = toPixels(v.location)
-        if model.editingText != nil { finishText(); closedTextThisClick = true }
+        if model.editingText != nil { model.finishText(); closedTextThisClick = true }
         if dragStart == nil {
-            dragStart = toPixels(v.startLocation)
-            if model.tool == .select {
-                moving = model.hit(dragStart!)
-                model.selected = moving
-                if moving != nil { model.snapshot() }
-                lastMove = dragStart
+            let s = toPixels(v.startLocation)
+            dragStart = s; lastMove = s; moved = false
+            if model.tool == .select || model.tool == .text {
+                grab = grabAt(s)
+                wasSelected = grab != nil && model.selected == grab?.id
+                if model.tool == .select || grab != nil { model.selected = grab?.id }
             }
         }
         guard let s = dragStart else { return }
-        switch model.tool {
-        case .select:
-            if let id = moving, let i = model.marks.firstIndex(where: { $0.id == id }), let last = lastMove {
-                model.marks[i].move(by: CGSize(width: p.x - last.x, height: p.y - last.y))
-                lastMove = p
+        if let g = grab {
+            guard let last = lastMove, let i = model.marks.firstIndex(where: { $0.id == g.id }) else { return }
+            if !moved {
+                guard hypot(v.translation.width, v.translation.height) > 3 else { return }
+                model.snapshot(); moved = true
             }
+            switch g {
+            case .move: model.marks[i].drag(by: CGSize(width: p.x - last.x, height: p.y - last.y))
+            case .tip: model.marks[i].a = p
+            }
+            lastMove = p
+            return
+        }
+        switch model.tool {
+        case .text:
+            // Dragging out a label gives it a pointer to where you started.
+            let far = hypot(v.translation.width, v.translation.height) > 12
+            model.draft = far && !closedTextThisClick ? labelWithPointer(from: s, at: p) : nil
         case .arrow: model.draft = Mark(kind: .arrow, a: s, b: p, color: model.color, size: model.size)
         case .box: model.draft = Mark(kind: .box, a: s, b: p, color: model.color, size: model.size)
         case .blur: model.draft = Mark(kind: .blur, a: s, b: p, color: model.color, size: model.size)
@@ -749,48 +861,43 @@ struct EditorCanvas: View {
             model.cropDraft = CGRect(x: min(s.x, p.x), y: min(s.y, p.y), width: abs(p.x - s.x), height: abs(p.y - s.y))
         case .readText:
             model.readDraft = CGRect(x: min(s.x, p.x), y: min(s.y, p.y), width: abs(p.x - s.x), height: abs(p.y - s.y))
-        case .text, .step, .bubble:
+        case .select, .step:
             break
         }
     }
 
     private func ended(_ v: DragGesture.Value) {
         let p = toPixels(v.location)
-        defer { dragStart = nil; moving = nil; lastMove = nil; closedTextThisClick = false }
-        // A click that only closed an open text box shouldn't start another one.
-        if closedTextThisClick && [.text, .bubble].contains(model.tool) { return }
+        defer {
+            dragStart = nil; grab = nil; moved = false; lastMove = nil; closedTextThisClick = false
+            model.draft = nil
+            model.refreshWorld()    // the picture grows (or shrinks back) once the gesture is over
+        }
+        if let g = grab {
+            // A click on a label: the Text tool edits it; Select edits it once it's selected.
+            if !moved, case let .move(id) = g, let m = model.marks.first(where: { $0.id == id }),
+               [.text, .bubble].contains(m.kind), model.tool == .text || wasSelected {
+                edit(id)
+            }
+            return
+        }
+        // A click that only closed an open label shouldn't start another one.
+        if closedTextThisClick && model.tool == .text { return }
         switch model.tool {
         case .text:
-            if let hit = model.hit(p), let m = model.marks.first(where: { $0.id == hit }), m.kind == .text {
-                model.editingText = hit
-            } else {
-                model.snapshot()
-                let m = Mark(kind: .text, a: p, b: p, color: model.color, size: model.size)
-                model.marks.append(m)
-                model.editingText = m.id
-            }
-        case .bubble:
-            let start = toPixels(v.startLocation)
-            let u = model.unit
-            if let hit = model.hit(start), let m = model.marks.first(where: { $0.id == hit }), m.kind == .bubble {
-                model.editingText = hit
-                break
-            }
-            // Drag from the thing you point at to where the bubble goes; a plain click puts it up and right.
-            let dragged = hypot(p.x - start.x, p.y - start.y) > 12 * u
-            let spot = dragged ? p : CGPoint(x: start.x + 24 * u, y: start.y - 60 * u)
             model.snapshot()
-            let m = Mark(kind: .bubble, a: start, b: spot, color: model.color, size: model.size)
+            let h = EditorModel.textBoxSize("", size: model.size, unit: model.unit).height
+            let m = model.draft ?? Mark(kind: .text, a: CGPoint(x: p.x, y: p.y - h / 2), b: p, color: model.color, size: model.size)
             model.marks.append(m)
-            model.editingText = m.id
+            edit(m.id)
         case .step:
             model.snapshot()
             model.marks.append(Mark(kind: .step, a: p, b: p, color: model.color, size: model.size, number: model.nextStep))
         case .crop:
-            if let c = model.cropDraft, c.width > 8, c.height > 8 { model.snapshot(); model.crop = c }
+            if let c = model.cropDraft?.intersection(model.canvas), c.width > 8, c.height > 8 { model.snapshot(); model.crop = c }
             model.cropDraft = nil
         case .readText:
-            if let r = model.readDraft, r.width > 8, r.height > 8 { model.readText?(r) }
+            if let r = model.readDraft?.intersection(model.imageRect), r.width > 8, r.height > 8 { model.readText?(r) }
             model.readDraft = nil
         case .select:
             break
@@ -799,7 +906,68 @@ struct EditorCanvas: View {
                 let big = d.kind == .pen ? d.points.count > 2 : (d.rect.width > 4 || d.rect.height > 4)
                 if big { model.snapshot(); model.marks.append(d); model.selected = nil }
             }
-            model.draft = nil
         }
+    }
+}
+
+/// The typing box for a label: no insets or padding and the same font as the
+/// finished label, so the words sit exactly where they'll be drawn.
+struct LabelTextView: NSViewRepresentable {
+    @Binding var text: String
+    let font: NSFont
+    let ink: NSColor
+    let done: () -> Void
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: LabelTextView
+        init(_ parent: LabelTextView) { self.parent = parent }
+        func textDidChange(_ n: Notification) {
+            if let v = n.object as? NSTextView { parent.text = v.string }
+        }
+        func textView(_ v: NSTextView, doCommandBy sel: Selector) -> Bool {
+            if sel == #selector(NSResponder.cancelOperation(_:)) { parent.done(); return true }    // Esc
+            return false
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSTextView {
+        let v = NSTextView(frame: .zero)
+        v.isRichText = false
+        v.drawsBackground = false
+        v.allowsUndo = true
+        v.isAutomaticQuoteSubstitutionEnabled = false
+        v.isAutomaticDashSubstitutionEnabled = false
+        v.isContinuousSpellCheckingEnabled = false
+        v.textContainerInset = .zero
+        v.textContainer?.lineFragmentPadding = 0
+        v.textContainer?.widthTracksTextView = false
+        v.textContainer?.containerSize = NSSize(width: 100_000, height: 100_000)
+        v.isHorizontallyResizable = false
+        v.isVerticallyResizable = false
+        v.string = text
+        v.delegate = context.coordinator
+        style(v)
+        // Focus once it's in the window, or macOS ignores it.
+        DispatchQueue.main.async {
+            v.window?.makeFirstResponder(v)
+            v.setSelectedRange(NSRange(location: (v.string as NSString).length, length: 0))
+        }
+        return v
+    }
+
+    func updateNSView(_ v: NSTextView, context: Context) {
+        context.coordinator.parent = self
+        if v.string != text { v.string = text }
+        style(v)
+    }
+
+    private func style(_ v: NSTextView) {
+        guard v.font != font || v.textColor != ink else { return }
+        v.font = font
+        v.textColor = ink
+        v.insertionPointColor = ink
+        v.typingAttributes = [.font: font, .foregroundColor: ink]
     }
 }

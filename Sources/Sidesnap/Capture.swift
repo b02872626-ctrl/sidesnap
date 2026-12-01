@@ -53,6 +53,9 @@ final class CaptureController {
                 stills[screen.displayID] = try? await self.pixels(of: screen.frame, on: screen)
             }
             self.frozen = stills
+            // Shortcut pressed with Sidesnap's menu open: the still above has the menu in it; close it now
+            // so the picker gets the mouse.
+            AppDelegate.openMenu?.cancelTracking()
             for screen in NSScreen.screens {
                 let w = SelectionWindow(screen: screen, mode: mode, windows: windows,
                                         still: stills[screen.displayID]) { [weak self] result in
@@ -143,8 +146,12 @@ final class CaptureController {
         guard let display = content.displays.first(where: { $0.displayID == screen.displayID }) else {
             throw CocoaError(.featureUnsupported)
         }
-        let me = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: me, exceptingWindows: [])
+        // Leave out Sidesnap's own panels and picker, but keep its menu bar icon and open menu.
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let mine = content.windows.filter {
+            $0.owningApplication?.processID == pid && ($0.windowLayer < Int(CGWindowLevelForKey(.statusWindow)) || $0.windowLayer >= Int(CGWindowLevelForKey(.screenSaverWindow)))
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: mine)
         let cfg = SCStreamConfiguration()
         let scale = screen.backingScaleFactor
         cfg.sourceRect = CGRect(x: rect.minX - screen.frame.minX, y: screen.frame.maxY - rect.maxY,
@@ -188,6 +195,7 @@ final class CaptureController {
     }
 
     private func deliver(_ image: CGImage, kind: String, title: String, from rect: NSRect) {
+        AppDelegate.openMenu?.cancelTracking()    // a full-screen shot taken with the menu open
         Prefs.playCaptureSound()
         if Prefs.pauseHistory {
             // Paused: clipboard only, nothing kept.

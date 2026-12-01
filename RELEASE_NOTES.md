@@ -3,6 +3,10 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.3
+- Capture shortcuts now work while Sidesnap's menu is open, and the menu shows up in the screenshot.
+- An on/off switch at the top of the menu. Off turns off the shortcuts and the edge tab until you switch it back on.
+
 ## 1.0.2
 - The screen freezes the moment you press a capture shortcut, so open menus and popups stay put while you select.
 - Copying in the editor (⌘C, ⇧⌘C or the Copy button) now closes it.

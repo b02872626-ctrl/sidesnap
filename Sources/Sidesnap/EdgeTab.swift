@@ -114,6 +114,11 @@ final class EdgeTabController {
         tabPanel.orderOut(nil)
     }
 
+    /// The menu's on/off switch: off hides the tab until it's switched back on.
+    func enabledChanged() {
+        if Prefs.enabled { touch() } else { clearIdle(); apply(animated: false) }
+    }
+
     func cardClosed() {
         cardShowing = false
         screen = CaptureController.screenUnderMouse()
@@ -176,7 +181,7 @@ final class EdgeTabController {
 
     private func apply(animated: Bool) {
         guard tabPanel != nil else { return }
-        if cardShowing || store.items.isEmpty {
+        if cardShowing || store.items.isEmpty || !Prefs.enabled {
             tabPanel.orderOut(nil); hideFan(); return
         }
         let target = tabFrame(for: dock)
@@ -202,7 +207,7 @@ final class EdgeTabController {
 
     private func pointerMoved() {
         // Never pop out while a screenshot is being picked: the pointer is busy selecting.
-        guard !cardShowing, !store.items.isEmpty, tabPanel != nil, MenuIcon.shared.state != .capturing else { return }
+        guard !cardShowing, !store.items.isEmpty, tabPanel != nil, Prefs.enabled, MenuIcon.shared.state != .capturing else { return }
         let p = NSEvent.mouseLocation
         let full = tabFrame(for: .tab)
         switch dock {

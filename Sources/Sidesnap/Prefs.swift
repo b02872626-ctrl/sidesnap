@@ -17,6 +17,7 @@ enum Prefs {
         static let keepDays = "keepDays"         // 0 = forever
         static let readText = "readText"
         static let pauseHistory = "pauseHistory"
+        static let enabled = "enabled"           // the on/off switch in the menu
     }
 
     static func registerDefaults() {
@@ -28,7 +29,7 @@ enum Prefs {
         d.register(defaults: [
             Key.copyOnCapture: true, Key.saveOnCapture: false, Key.playSound: true,
             Key.sliverAfter: 5, Key.hideAfter: 300, Key.keepDays: 30,
-            Key.readText: true, Key.pauseHistory: false,
+            Key.readText: true, Key.pauseHistory: false, Key.enabled: true,
         ])
     }
 
@@ -40,6 +41,7 @@ enum Prefs {
     static var keepDays: Int { d.integer(forKey: Key.keepDays) }
     static var readText: Bool { d.bool(forKey: Key.readText) }
     static var pauseHistory: Bool { d.bool(forKey: Key.pauseHistory) }
+    static var enabled: Bool { d.bool(forKey: Key.enabled) }
 
     static var defaultSaveFolder: URL {
         FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]

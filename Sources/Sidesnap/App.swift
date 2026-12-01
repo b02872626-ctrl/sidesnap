@@ -4,6 +4,11 @@ import AppKit
 /// app, builds the menu, and wires the other pieces together.
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    /// The menu while it's open, so a capture shortcut can close it first.
+    static weak var openMenu: NSMenu?
+    func menuWillOpen(_ menu: NSMenu) { Self.openMenu = menu }
+    func menuDidClose(_ menu: NSMenu) { Self.openMenu = nil }
+
     static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -23,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             MenuIcon.shared.attach(to: button)
         }
         menu.delegate = self
+        menu.autoenablesItems = false
         statusItem.menu = menu
         rebuildMenu()
         installEditMenu()
@@ -61,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func rebuildMenu() {
         menu.removeAllItems()
+        menu.addItem(onOffRow())
+        menu.addItem(.separator())
         if !Permission.hasAccess {
             menu.addItem(item("Allow Screen Access…", #selector(allowAccess)))
             menu.addItem(.separator())
@@ -69,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Capture Window", #selector(captureWindow), combo: Prefs.combo(.window)))
         menu.addItem(item("Capture Full Screen", #selector(captureFull), combo: Prefs.combo(.full)))
         menu.addItem(item("Copy Text from Area", #selector(captureText), combo: Prefs.combo(.text)))
+        if !Prefs.enabled { menu.items.suffix(4).forEach { $0.isEnabled = false } }
         menu.addItem(.separator())
         let pause = item("Pause Shelf History", #selector(togglePause))
         pause.state = Prefs.pauseHistory ? .on : .off
@@ -80,6 +89,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Welcome…", #selector(showWelcome)))
         menu.addItem(item("About Sidesnap", #selector(about)))
         menu.addItem(item("Quit Sidesnap", #selector(quit), key: "q", mods: [.command]))
+    }
+
+    /// "Sidesnap" with a switch on the right: off turns off the shortcuts and the edge tab.
+    private func onOffRow() -> NSMenuItem {
+        let row = NSView(frame: NSRect(x: 0, y: 0, width: 250, height: 34))
+        let label = NSTextField(labelWithString: "Sidesnap")
+        label.font = .boldSystemFont(ofSize: 13)
+        let toggle = NSSwitch()
+        toggle.controlSize = .small
+        toggle.state = Prefs.enabled ? .on : .off
+        toggle.target = self
+        toggle.action = #selector(toggleEnabled(_:))
+        toggle.setAccessibilityLabel("Sidesnap on or off")
+        for v in [label, toggle] { v.translatesAutoresizingMaskIntoConstraints = false; row.addSubview(v) }
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 14),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            toggle.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -14),
+            toggle.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+        ])
+        let item = NSMenuItem()
+        item.view = row
+        return item
+    }
+
+    @objc private func toggleEnabled(_ sender: NSSwitch) {
+        UserDefaults.standard.set(sender.state == .on, forKey: Prefs.Key.enabled)
+        AppHub.shared.enabledChanged()
+        // Not a rebuild: the switch's own row is still under the pointer.
+        let captures: [Selector] = [#selector(captureArea), #selector(captureWindow), #selector(captureFull), #selector(captureText)]
+        for i in menu.items where i.action.map(captures.contains) == true { i.isEnabled = Prefs.enabled }
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "",
@@ -141,10 +181,17 @@ final class AppHub {
     /// Registers the capture shortcuts from Settings.
     func reloadHotKeys() {
         hotKeys.unregisterAll()
+        guard Prefs.enabled else { return }     // switched off in the menu: no shortcuts at all
         hotKeys.register(id: 1, combo: Prefs.combo(.area)) { [weak self] in self?.capture.start(.area) }
         hotKeys.register(id: 2, combo: Prefs.combo(.window)) { [weak self] in self?.capture.start(.window) }
         hotKeys.register(id: 3, combo: Prefs.combo(.full)) { [weak self] in self?.capture.start(.full) }
         hotKeys.register(id: 4, combo: Prefs.combo(.text)) { [weak self] in self?.capture.start(.text) }
+    }
+
+    func enabledChanged() {
+        reloadHotKeys()
+        edge.enabledChanged()
+        MenuIcon.shared.state = MenuIcon.shared.state   // redraw: dimmed while off
     }
 
     /// While a new shortcut is being typed in Settings.

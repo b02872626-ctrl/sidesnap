@@ -37,6 +37,7 @@ final class MenuIcon {
             ?? NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: "Sidesnap")
         img?.isTemplate = true
         button?.image = img
+        button?.appearsDisabled = !Prefs.enabled
         button?.toolTip = state == .needsAccess ? "Sidesnap needs screen access" : "Sidesnap"
     }
 }

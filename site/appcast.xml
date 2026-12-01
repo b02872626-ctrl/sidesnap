@@ -6,15 +6,19 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.1</title>
-      <pubDate>Mon, 23 Nov 2026 09:17:49 +0000</pubDate>
-      <sparkle:version>3</sparkle:version>
-      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.2</title>
+      <pubDate>Tue, 01 Dec 2026 08:41:23 +0000</pubDate>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>Fixed the edge tab popping back out by itself after you clicked somewhere else.</li>
+<li>The screen freezes the moment you press a capture shortcut, so open menus and popups stay put while you select.</li>
+<li>Copying in the editor (⌘C, ⇧⌘C or the Copy button) now closes it.</li>
+<li>New editor tool: drag over part of a screenshot to copy just the text in that area (O).</li>
+<li>The edge tab no longer pops out while you're selecting a screenshot.</li>
+<li>A Select button in the stack lets you pick several screenshots and remove them at once.</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.1.dmg" type="application/octet-stream" sparkle:edSignature="QO60T1Hqq720bw0aLC22jiCgsHiqbzTNzGdFZjd8vuckilZ0cGQ3OtQy3NxEcGz/w34RO/u7v5QDjXMq4XDXDQ==" length="2437568" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.2.dmg" type="application/octet-stream" sparkle:edSignature="sgrvfXbkKL8r6w/nz8jOmNnK5wkSQ1cy/QpUMjy69HF47dYpS2j73zYQZj27cNAEDWjeo4Qo2X4mAKsHpO/rDg==" length="2457981" />
     </item>
   </channel>
 </rss>

@@ -32,6 +32,8 @@ h1, h2, h3, p { margin: 0; }
 .top nav { display: flex; align-items: center; gap: 20px; font-size: 14px; }
 .top nav a { color: var(--text-2); text-decoration: none; }
 .top nav a:hover { color: var(--text); }
+.top nav .gh { display: inline-flex; padding: 4px; margin-right: -6px; }
+.top nav .gh svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .top nav .pill { color: var(--text); font-weight: 600; padding: 8px 14px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); }
 
 /* Buttons */

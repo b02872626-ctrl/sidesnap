@@ -3,6 +3,9 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.5
+- With a second display to the right, the edge tab now docks on the screen whose right edge is free, so its hidden card no longer peeks onto the other display. It moves by itself when you plug in, remove or rearrange displays.
+
 ## 1.0.4
 - One Text tool (T), like Shottr: click for a label, or drag for a label with a rounded speech-bubble tail pointing at what you dragged from. It replaces the Speech bubble tool.
 - Labels no longer jump or change size when you start or stop typing, and they grow smoothly as you type.

@@ -47,7 +47,7 @@ final class EdgeTabController {
     private var dock: Dock = .tab
     private var cardShowing = false
     private var fanShown = false
-    private var screen: NSScreen = CaptureController.screenUnderMouse()
+    private var screen: NSScreen = EdgeTabController.dockScreen()
     private var idleTimers: [Timer] = []
     private var monitors: [Any] = []
     private var querySink: Any?
@@ -98,6 +98,13 @@ final class EdgeTabController {
         NotificationCenter.default.addObserver(forName: ShelfStore.changed, object: nil, queue: .main) { [weak self] _ in
             self?.reload()
         }
+        // A monitor plugged in, removed or rearranged can change which edge is free.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.screen = Self.dockScreen()
+            self.hideFan()
+            self.apply(animated: false)
+        }
         let moved: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         if let g = NSEvent.addGlobalMonitorForEvents(matching: moved, handler: { [weak self] _ in self?.pointerMoved() }) { monitors.append(g) }
         if let l = NSEvent.addLocalMonitorForEvents(matching: moved, handler: { [weak self] e in self?.pointerMoved(); return e }) { monitors.append(l) }
@@ -121,7 +128,7 @@ final class EdgeTabController {
 
     func cardClosed() {
         cardShowing = false
-        screen = CaptureController.screenUnderMouse()
+        screen = Self.dockScreen()
         touch()
     }
 
@@ -166,6 +173,23 @@ final class EdgeTabController {
         dock = d
         if d != .tab { hideFan() }
         apply(animated: true)
+    }
+
+    /// The screen to dock on. The tab tucks past the screen's right edge, so that
+    /// edge must have no other display beyond it, or the tucked tab shows on that
+    /// display and pushing the pointer to the edge never reaches it. Prefers the
+    /// screen under the pointer, else the rightmost screen.
+    static func dockScreen() -> NSScreen {
+        let here = CaptureController.screenUnderMouse()
+        func rightEdgeFree(_ s: NSScreen) -> Bool {
+            // Only the stretch the tab can use matters (it sits near the bottom).
+            let y0 = s.visibleFrame.minY + 20, y1 = y0 + 200 + tabSize.height
+            return !NSScreen.screens.contains { o in
+                o.frame != s.frame && abs(o.frame.minX - s.frame.maxX) < 2 && o.frame.maxY > y0 && o.frame.minY < y1
+            }
+        }
+        if rightEdgeFree(here) { return here }
+        return NSScreen.screens.filter(rightEdgeFree).max { $0.frame.maxX < $1.frame.maxX } ?? here
     }
 
     private func tabFrame(for d: Dock) -> NSRect {

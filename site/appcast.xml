@@ -6,16 +6,18 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.3</title>
-      <pubDate>Tue, 01 Dec 2026 09:11:53 +0000</pubDate>
-      <sparkle:version>5</sparkle:version>
-      <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.4</title>
+      <pubDate>Wed, 02 Dec 2026 07:25:12 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>Capture shortcuts now work while Sidesnap's menu is open, and the menu shows up in the screenshot.</li>
-<li>An on/off switch at the top of the menu. Off turns off the shortcuts and the edge tab until you switch it back on.</li>
+<li>One Text tool (T), like Shottr: click for a label, or drag for a label with a rounded speech-bubble tail pointing at what you dragged from. It replaces the Speech bubble tool.</li>
+<li>Labels no longer jump or change size when you start or stop typing, and they grow smoothly as you type.</li>
+<li>Drag a pointer's round tip to aim it somewhere else. Moving the label leaves the tip where it was.</li>
+<li>Draw or type past the edge of a screenshot and the picture grows to fit, filled with the color along its edge.</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.3.dmg" type="application/octet-stream" sparkle:edSignature="Jfo53AYuwyMDgVvJIYBdkLJH9jWWbtBwZc9t5JoANw6ggYQ5QbPmVvyebEuxR8GRRPiJvcccm6YRU8L4DkxMCg==" length="2470323" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.4.dmg" type="application/octet-stream" sparkle:edSignature="L5EY6eBrK/cMp9bdj8LDuqKlmKWE5XSShBYcF0c0DtHIFPxm3zdn+9mtxFqmUz4uDzy83Y2lUC2sLlMLB9V6BA==" length="2482310" />
     </item>
   </channel>
 </rss>

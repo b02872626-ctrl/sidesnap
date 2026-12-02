@@ -397,7 +397,10 @@ struct MarkupLayer: View {
             let fs = EditorModel.fontSize(m.size) * u
             let box = model.textBox(m)
             // Pointer and label are filled separately: as one path their overlap would cancel out.
-            if m.kind == .bubble, let tail = Self.pointer(from: box, to: m.a) { ctx.fill(tail, with: .color(color)) }
+            if m.kind == .bubble, let tail = Self.pointer(from: box, to: m.a, fs: fs) {
+                ctx.fill(tail, with: .color(color))
+                ctx.stroke(tail, with: .color(color), style: StrokeStyle(lineWidth: Self.tailRound(fs), lineJoin: .round))
+            }
             ctx.fill(Path(roundedRect: box, cornerRadius: EditorModel.labelRadius(fs)), with: .color(color))
             // While typing, the text box on top shows the words.
             if showUI && m.id == model.editingText { return }
@@ -424,17 +427,42 @@ struct MarkupLayer: View {
         }
     }
 
-    /// A wedge from the label's middle to the tip; the label covers its wide end,
-    /// so it leaves the label smoothly at any angle.
-    static func pointer(from box: CGRect, to tip: CGPoint) -> Path? {
+    /// How much the tail's tip is rounded (it's also stroked with a round join).
+    static func tailRound(_ fs: CGFloat) -> CGFloat { fs * 0.14 }
+
+    /// A speech-bubble tail with straight sides: it leaves the label's edge
+    /// nearest the tip through small rounded fillets, so every corner is soft.
+    static func pointer(from box: CGRect, to tip: CGPoint, fs: CGFloat) -> Path? {
         if box.insetBy(dx: -2, dy: -2).contains(tip) { return nil }
-        let c = CGPoint(x: box.midX, y: box.midY)
-        let dx = tip.x - c.x, dy = tip.y - c.y, len = hypot(dx, dy)
-        guard len > 0 else { return nil }
-        let half = min(box.width, box.height) * 0.32
-        let nx = -dy / len * half, ny = dx / len * half
+        let half = fs * 0.4, flare = fs * 0.3
+        let keep = EditorModel.labelRadius(fs) * 1.6 + half + flare   // well clear of the label's round corners
+        let sink = tailRound(fs) / 2 + 0.5                            // the round stroke must not poke out of the edge
+        func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { lo < hi ? min(max(v, lo), hi) : (lo + hi) / 2 }
+        // Base corners (b0, b1) on the edge, and fillet starts (p0, p1) a little further out along it.
+        let b0, b1, p0, p1: CGPoint
+        if tip.y > box.maxY || tip.y < box.minY {
+            let y = tip.y > box.maxY ? box.maxY - sink : box.minY + sink
+            let x = clamp(tip.x, box.minX + keep, box.maxX - keep)
+            b0 = CGPoint(x: x - half, y: y); b1 = CGPoint(x: x + half, y: y)
+            p0 = CGPoint(x: x - half - flare, y: y); p1 = CGPoint(x: x + half + flare, y: y)
+        } else {
+            let x = tip.x > box.maxX ? box.maxX - sink : box.minX + sink
+            let y = clamp(tip.y, box.minY + keep, box.maxY - keep)
+            b0 = CGPoint(x: x, y: y - half); b1 = CGPoint(x: x, y: y + half)
+            p0 = CGPoint(x: x, y: y - half - flare); p1 = CGPoint(x: x, y: y + half + flare)
+        }
+        // Where each straight side starts: `flare` along the way from its base corner to the tip.
+        func toward(_ from: CGPoint) -> CGPoint {
+            let dx = tip.x - from.x, dy = tip.y - from.y, len = max(hypot(dx, dy), 1)
+            let d = min(flare, len / 2)
+            return CGPoint(x: from.x + dx / len * d, y: from.y + dy / len * d)
+        }
         var p = Path()
-        p.move(to: CGPoint(x: c.x + nx, y: c.y + ny)); p.addLine(to: tip); p.addLine(to: CGPoint(x: c.x - nx, y: c.y - ny))
+        p.move(to: p0)
+        p.addQuadCurve(to: toward(b0), control: b0)
+        p.addLine(to: tip)
+        p.addLine(to: toward(b1))
+        p.addQuadCurve(to: p1, control: b1)
         p.closeSubpath()
         return p
     }

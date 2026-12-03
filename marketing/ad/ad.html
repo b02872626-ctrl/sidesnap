@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidesnap ad</title>
+<!--
+  A 30-second Sidesnap ad, 1920×1080. Nothing animates by itself: render(t)
+  draws the frame at t seconds, so render.mjs can step through it frame by
+  frame. Open it in a browser and it plays in real time (add #t=12 to freeze
+  on a moment). All content shown is made up.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif; color: #f5f5f7; -webkit-font-smoothing: antialiased; }
+  .abs { position: absolute; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #desk { position: absolute; inset: 0; background: #05070d url(../../site/images/desktop-earth.jpg) center / cover; }
+
+  #menubar { position: absolute; left: 0; right: 0; top: 0; height: 30px; background: rgba(18, 18, 22, 0.55); backdrop-filter: blur(20px);
+    display: flex; align-items: center; padding: 0 18px; font-size: 14px; gap: 22px; color: rgba(255,255,255,.92); }
+  #menubar b { font-weight: 700; }
+  #menubar .right { margin-left: auto; display: flex; gap: 18px; align-items: center; }
+  .mbicon { width: 18px; height: 13px; position: relative; }
+  .mbicon i { position: absolute; border: 1.6px solid rgba(255,255,255,.92); border-radius: 2.5px; width: 13px; height: 9px; }
+  .mbicon i:first-child { left: 0; top: 0; } .mbicon i:last-child { left: 5px; top: 4px; background: rgba(18,18,22,.9); }
+
+  .win { position: absolute; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); background: #1c1c20; }
+  .titlebar { height: 44px; display: flex; align-items: center; padding: 0 16px; gap: 8px; background: #26262b; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; font-weight: 600; color: #c7c7cc; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; } .r { background: #ff5f57; } .y { background: #febc2e; } .g { background: #28c840; }
+  .titlebar .name { margin-left: 14px; }
+
+  /* Made-up content */
+  .chart { position: absolute; background: #141418; overflow: hidden; }
+  .chart .t { position: absolute; font-weight: 700; color: #f5f5f7; }
+  .chart .s { position: absolute; color: #34c759; font-weight: 600; }
+  .chart .bar { position: absolute; border-radius: 6px 6px 2px 2px; background: linear-gradient(#4aa3ff, #0a84ff); }
+  .chart .grid { position: absolute; left: 6%; right: 6%; height: 1px; background: rgba(255,255,255,.07); }
+
+  .card { position: absolute; width: 236px; height: 150px; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.12); background: #1c1c20; }
+  .doc { background: #fbfbfd; padding: 18px 16px; }
+  .doc i { display: block; height: 8px; border-radius: 4px; background: #d6d6dc; margin-bottom: 10px; }
+  .doc i.h { height: 12px; width: 55%; background: #8e8e93; margin-bottom: 14px; }
+  .inv { background: #fff; padding: 14px 16px; color: #1d1d1f; font-size: 12px; }
+  .inv .h { font-weight: 800; letter-spacing: .08em; font-size: 15px; display: inline-block; padding: 0 3px; margin-left: -3px; border-radius: 3px; }
+  .inv .row { display: flex; justify-content: space-between; border-bottom: 1px solid #ececf0; padding: 5px 0; color: #6e6e73; }
+  .inv .tot { display: flex; justify-content: space-between; font-weight: 700; padding-top: 7px; }
+  .term { background: #0b0b0d; padding: 14px; font: 12px/1.6 "SF Mono", Menlo, monospace; color: #9fe39f; }
+  .term span { color: #8e8e93; }
+  .photo { background: linear-gradient(160deg, #ff9f6b 0%, #ff5e7e 40%, #5b3ea8 75%, #1d2a6b 100%); }
+  .photo::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -30%; height: 70%; border-radius: 50%; background: #120f2e; }
+
+  #shelfsearch { position: absolute; width: 236px; height: 38px; border-radius: 10px; background: rgba(38,38,42,.92); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 10px 24px rgba(0,0,0,.4);
+    display: flex; align-items: center; padding: 0 12px; gap: 8px; font-size: 14px; color: #8e8e93; }
+  #shelfsearch .q { color: #f5f5f7; }
+  .caret { display: inline-block; width: 2px; height: 1.05em; background: currentColor; vertical-align: -0.15em; margin-left: 1px; }
+  .badge { position: absolute; left: 10px; top: 10px; padding: 5px 10px 5px 8px; border-radius: 999px; background: rgba(20,20,24,.85); font-size: 13px; font-weight: 700; color: #fff; display: flex; gap: 6px; align-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
+  .badge .ok { width: 16px; height: 16px; border-radius: 50%; background: #34c759; color: #fff; font-size: 11px; display: grid; place-items: center; }
+
+  #dim { position: absolute; inset: 0; background: rgba(0,0,0,.38); }
+  #sel { position: absolute; border: 1.5px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); }
+  #selsize { position: absolute; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.75); font: 600 13px -apple-system, sans-serif; }
+  #frozen { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(20,20,24,.85); font-size: 15px; font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.15); display: flex; gap: 8px; align-items: center; }
+  #frozen i { width: 9px; height: 9px; border-radius: 50%; background: #5ac8fa; }
+  #flash { position: absolute; inset: 0; background: #fff; }
+
+  #keys { position: absolute; left: 50%; top: 50%; display: flex; gap: 16px; }
+  .key { width: 112px; height: 112px; border-radius: 22px; background: linear-gradient(#3a3a40, #2a2a2f); box-shadow: 0 6px 0 #18181b, 0 18px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12);
+    display: grid; place-items: center; font-size: 52px; font-weight: 600; color: #f5f5f7; }
+
+  .cap { position: absolute; left: 120px; bottom: 110px; max-width: 1100px; }
+  .cap h2 { font-size: 72px; line-height: 1.02; font-weight: 800; letter-spacing: -0.025em; text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+  .cap p { margin-top: 14px; font-size: 30px; color: rgba(245,245,247,.8); font-weight: 500; text-shadow: 0 2px 16px rgba(0,0,0,.6); }
+
+  /* Chat */
+  .bubble { position: absolute; padding: 14px 18px; border-radius: 20px; font-size: 20px; line-height: 1.35; max-width: 460px; }
+  .bubble.them { background: #2c2c31; color: #f5f5f7; border-bottom-left-radius: 6px; }
+  .bubble.me { background: #0a84ff; color: #fff; border-bottom-right-radius: 6px; }
+  .who { position: absolute; font-size: 14px; color: #8e8e93; font-weight: 600; }
+  .composer { position: absolute; left: 20px; right: 20px; bottom: 20px; height: 52px; border-radius: 26px; background: #2a2a2f; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); color: #6e6e73; font-size: 18px; display: flex; align-items: center; padding: 0 22px; }
+  #ghost .plus { position: absolute; right: -12px; top: -12px; width: 30px; height: 30px; border-radius: 50%; background: #34c759; color: #fff; font-weight: 800; font-size: 22px; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+
+  /* Editor */
+  .tools { display: flex; gap: 6px; margin-left: 30px; }
+  .tool { width: 34px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-size: 15px; color: #a1a1a6; }
+  .tool.on { background: rgba(255,255,255,.16); color: #fff; }
+  #copyhud { position: absolute; padding: 14px 22px; border-radius: 14px; background: rgba(20,20,24,.88); font-size: 22px; font-weight: 700; display: flex; gap: 10px; align-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.15), 0 20px 50px rgba(0,0,0,.5); }
+  #copyhud .ok { width: 26px; height: 26px; border-radius: 50%; background: #34c759; display: grid; place-items: center; font-size: 15px; }
+
+  /* End card */
+  #end { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #1b2440 0%, #0b0d14 55%, #050508 100%); display: grid; place-items: center; text-align: center; }
+  #end img { width: 170px; height: 170px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.6)); }
+  #end h1 { font-size: 104px; font-weight: 800; letter-spacing: -0.035em; margin-top: 26px; }
+  #end .tag { font-size: 34px; color: #c7c7cc; margin-top: 10px; font-weight: 500; }
+  #end .cta { display: inline-block; margin-top: 44px; padding: 18px 34px; border-radius: 16px; background: #f5f5f7; color: #0b0b0d; font-size: 28px; font-weight: 700; }
+  #end .url { font-size: 22px; color: #8e8e93; margin-top: 20px; }
+
+  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="desk"></div>
+
+  <!-- A made-up dashboard on the desktop -->
+  <div class="win" id="dash" style="left:150px;top:110px;width:1200px;height:600px">
+    <div class="titlebar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="name">Q3 Dashboard</span></div>
+    <div id="dashchart"></div>
+  </div>
+
+  <!-- A made-up team chat -->
+  <div class="win" id="chat" style="left:150px;top:110px;width:780px;height:650px">
+    <div class="titlebar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="name">Design team</span></div>
+    <div class="who" style="left:28px;top:80px">Mika</div>
+    <div class="bubble them" style="left:20px;top:104px">Can you send the Q3 numbers before the call?</div>
+    <div class="who" style="left:28px;top:200px">Jo</div>
+    <div class="bubble them" style="left:20px;top:224px">The chart is enough 🙏</div>
+    <div id="sent" class="abs" style="right:20px;top:296px;width:320px">
+      <div class="chart" id="sentchart" style="position:relative;width:320px;height:204px;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.1)"></div>
+      <div class="bubble me" style="position:relative;margin-top:10px;margin-left:auto;width:max-content">Here you go</div>
+    </div>
+    <div class="composer">Message</div>
+  </div>
+
+  <!-- Capture -->
+  <div id="dim"></div>
+  <div id="sel"></div>
+  <div id="selsize"></div>
+  <div id="frozen"><i></i>Screen frozen</div>
+  <div id="flash"></div>
+
+  <!-- Editor -->
+  <div class="win" id="editor" style="left:360px;top:120px;width:1200px;height:640px;background:#000">
+    <div class="titlebar" style="background:#1c1c1e">
+      <i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
+      <div class="tools">
+        <span class="tool">⧉</span><span class="tool">↓</span>
+        <span class="tool">↖</span><span class="tool">↗</span><span class="tool" id="tText">T</span><span class="tool" id="tBox">▭</span>
+        <span class="tool">◍</span><span class="tool">✎</span><span class="tool">①</span><span class="tool">⌗</span>
+      </div>
+    </div>
+    <div id="edchart"></div>
+    <svg id="marks" class="abs" style="left:0;top:0" width="1200" height="640"></svg>
+  </div>
+  <div id="copyhud"><span class="ok">✓</span>Copied</div>
+
+  <!-- The shelf at the right edge -->
+  <div id="shelfsearch"><span>⌕</span><span id="sq"></span></div>
+  <div id="cards"></div>
+  <div id="ghost" class="card"><div class="plus">+</div></div>
+
+  <div id="keys"><div class="key">⇧</div><div class="key">⌘</div><div class="key">4</div></div>
+  <div id="ckeys" style="position:absolute;display:flex;gap:16px"><div class="key">⌘</div><div class="key">C</div></div>
+
+  <div id="menubar">
+    <b>Numbers</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+    <div class="right"><div class="mbicon"><i></i><i></i></div><span>Wed 9:41</span></div>
+  </div>
+
+  <div id="scrim" style="position:absolute;left:0;right:0;bottom:0;height:460px;background:linear-gradient(transparent, rgba(0,0,0,.6))"></div>
+  <div id="caps"></div>
+
+  <svg id="cursor" viewBox="0 0 34 34"></svg>
+
+  <div id="end">
+    <div>
+      <img src="../../site/icon.png" alt="">
+      <h1>Sidesnap</h1>
+      <div class="tag">Every screenshot, on a shelf at the edge of your Mac.</div>
+      <div class="cta">Free for Mac</div>
+      <div class="url">sidesnap.typewellapp.workers.dev</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const p = (t, a, b) => clamp((t - a) / (b - a));                 // progress of t through [a, b]
+const out = x => 1 - Math.pow(1 - x, 3);                           // ease out
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const back = x => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const inOut = (t, a, b, d = .4) => Math.min(out(p(t, a, a + d)), 1 - p(t, b - d, b));   // fade in at a, out by b
+const css = (el, s) => Object.assign((typeof el === "string" ? $(el) : el).style, s);
+const W = 1920, H = 1080;
+
+// ---------- made-up content ----------
+function chart(el, w, h, big) {
+  const heights = [.35, .5, .42, .62, .55, .9];
+  let html = `<div class="t" style="left:${w * .06}px;top:${h * .07}px;font-size:${h * .065}px">Revenue</div>
+              <div class="s" style="left:${w * .06}px;top:${h * .16}px;font-size:${h * .045}px">+24% this quarter</div>`;
+  for (let g = 0; g < 4; g++) html += `<div class="grid" style="top:${h * (.34 + g * .18)}px"></div>`;
+  heights.forEach((v, i) => {
+    const bh = v * h * .6;
+    html += `<div class="bar" style="left:${w * (.08 + i * .144)}px;width:${w * .09}px;top:${h * .88 - bh}px;height:${bh}px"></div>`;
+  });
+  el.className = "chart"; el.innerHTML = html;
+  css(el, { width: w + "px", height: h + "px" });
+}
+chart($("dashchart"), 1200, 556); css("dashchart", { top: "44px" });
+chart($("edchart"), 1200, 596); css("edchart", { top: "44px" });
+chart($("sentchart"), 320, 204);
+
+const cardHTML = {
+  chart: c => { const d = document.createElement("div"); chart(d, 236, 150); c.appendChild(d); },
+  doc: c => { c.classList.add("doc"); c.innerHTML = '<i class="h"></i><i></i><i style="width:85%"></i><i></i><i style="width:60%"></i>'; },
+  invoice: c => { c.classList.add("inv"); c.innerHTML = '<span class="h" id="invword">INVOICE</span><div class="row"><span>Design work</span><span>$980</span></div><div class="row"><span>Icons</span><span>$260</span></div><div class="tot"><span>Total</span><span>$1,240</span></div>'; },
+  term: c => { c.classList.add("term"); c.innerHTML = '<span>$</span> npm run build<br>✓ built in 2.1s<br><span>$</span> git push<br>✓ main → origin'; },
+  photo: c => c.classList.add("photo"),
+};
+// The shelf, newest at the bottom (next to the tab).
+const order = ["chart", "doc", "invoice", "term", "photo"];
+const cards = {};
+for (const k of order) {
+  const c = document.createElement("div"); c.className = "card"; cardHTML[k](c); $("cards").appendChild(c); cards[k] = c;
+}
+cardHTML.chart($("ghost"));
+const badge = document.createElement("div"); badge.className = "badge"; badge.innerHTML = '<span class="ok">✓</span>Copied';
+cards.chart.appendChild(badge);
+
+const CARD_X = W - 236 - 14, TAB_Y = H - 150 - 120, STEP = 162;
+
+// ---------- captions ----------
+const caps = [
+  [0.5, 2.9, "Screenshots,<br>without the mess.", "Meet Sidesnap."],
+  [3.2, 6.9, "Press ⇧⌘4.<br>The screen freezes.", "Menus and popups stay put while you pick."],
+  [7.2, 9.9, "It's already copied.", "Paste it anywhere, right away."],
+  [10.3, 13.9, "Every screenshot waits<br>at the edge.", "Nudge the right edge to open the shelf."],
+  [14.3, 17.9, "Drag it into any app.", "Chats, docs, email, design files."],
+  [18.4, 22.8, "Mark it up.<br>⌘C and you're done.", "Arrows, boxes, labels, blur."],
+  [23.2, 26.8, "Find any shot by the<br>words in it.", "Text is read on your Mac, nothing leaves it."],
+];
+for (const [a, b, h, s] of caps) {
+  const d = document.createElement("div"); d.className = "cap"; d.innerHTML = `<h2>${h}</h2><p>${s}</p>`; d.dataset.a = a; d.dataset.b = b;
+  $("caps").appendChild(d);
+}
+
+// ---------- cursor ----------
+const ARROW = '<path d="M7 4 L7 27 L13 21.5 L17 30 L21 28.2 L17 19.8 L25 19.8 Z" fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>';
+const CROSS = '<g stroke="#fff" stroke-width="2.4"><path d="M17 2v12M17 20v12M2 17h12M20 17h12"/></g><g stroke="#000" stroke-width="1"><path d="M17 2v12M17 20v12M2 17h12M20 17h12"/></g>';
+const path = [ // [time, x, y] — the pointer glides between these
+  [0, 1180, 640], [1.2, 1180, 640], [4.3, 520, 300], [4.6, 520, 300], [5.8, 1180, 700], [6.6, 1180, 700],
+  [9.4, 1320, 640], [10.6, CARD_X + 118, TAB_Y + 75], [12.2, CARD_X + 118, TAB_Y + 75], [13.6, CARD_X + 110, TAB_Y - 160],
+  [14.6, CARD_X + 118, TAB_Y + 75], [15.0, CARD_X + 118, TAB_Y + 75], [16.4, 700, 690], [17.4, 760, 760],
+  [18.6, 412, 195], [18.9, 412, 195], [19.6, 830, 300], [19.9, 830, 300],
+  [20.3, 1374, 380], [20.5, 1374, 380], [21.0, 1280, 250], [23.6, 1280, 250], [24.0, CARD_X + 205, TAB_Y - 4 * STEP - 30], [24.9, CARD_X + 205, TAB_Y - 4 * STEP - 30], [25.6, CARD_X + 205, TAB_Y - 30], [26.8, CARD_X + 205, TAB_Y - 30],
+];
+function cursorAt(t) {
+  for (let i = 1; i < path.length; i++) {
+    const [t1, x1, y1] = path[i], [t0, x0, y0] = path[i - 1];
+    if (t <= t1) { const k = io(p(t, t0, t1)); return [lerp(x0, x1, k), lerp(y0, y1, k)]; }
+  }
+  const l = path[path.length - 1]; return [l[1], l[2]];
+}
+
+// ---------- the label's tail (same shape as the app's) ----------
+function tail(box, tip, fs) {
+  const half = fs * .4, flare = fs * .3, keep = fs * .4 * 1.6 + half + flare;
+  const cl = (v, lo, hi) => lo < hi ? Math.min(Math.max(v, lo), hi) : (lo + hi) / 2;
+  let b0, b1, p0, p1;
+  if (tip.y > box.y + box.h || tip.y < box.y) {
+    const y = tip.y > box.y + box.h ? box.y + box.h - 1 : box.y + 1, x = cl(tip.x, box.x + keep, box.x + box.w - keep);
+    b0 = [x - half, y]; b1 = [x + half, y]; p0 = [x - half - flare, y]; p1 = [x + half + flare, y];
+  } else {
+    const x = tip.x > box.x + box.w ? box.x + box.w - 1 : box.x + 1, y = cl(tip.y, box.y + keep, box.y + box.h - keep);
+    b0 = [x, y - half]; b1 = [x, y + half]; p0 = [x, y - half - flare]; p1 = [x, y + half + flare];
+  }
+  const tw = b => { const dx = tip.x - b[0], dy = tip.y - b[1], l = Math.max(Math.hypot(dx, dy), 1), d = Math.min(flare, l / 2); return [b[0] + dx / l * d, b[1] + dy / l * d]; };
+  const q0 = tw(b0), q1 = tw(b1);
+  return `M${p0} Q${b0} ${q0} L${tip.x},${tip.y} L${q1} Q${b1} ${p1} Z`;
+}
+const measure = document.createElement("canvas").getContext("2d");
+
+// ---------- the frame at time t ----------
+function render(t) {
+  // Desktop
+  css("desk", { opacity: out(p(t, 0, .8)) });
+  css("menubar", { opacity: out(p(t, 0, .8)) });
+  const dashIn = out(p(t, .3, 1.1));
+  css("dash", { opacity: dashIn * (1 - p(t, 13.6, 14.2)), transform: `translateY(${(1 - dashIn) * 30}px)` });
+
+  // Capture: keys, freeze, drag a selection, shutter
+  const keysOn = inOut(t, 3.2, 4.4, .25);
+  css("keys", { opacity: keysOn, transform: `translate(-50%,-50%) scale(${lerp(.85, 1, back(p(t, 3.2, 3.55)))})` });
+  [...$("keys").children].forEach((k, i) => css(k, { transform: `translateY(${Math.sin(clamp((t - 3.5 - i * .12) / .18) * Math.PI) * 6}px)` }));
+  const frozen = inOut(t, 4.0, 6.6, .25);
+  css("dim", { opacity: t < 4.6 ? frozen * .6 : 0 });
+  css("frozen", { opacity: frozen, transform: `translateX(-50%) translateY(${(1 - out(p(t, 4, 4.3))) * -14}px)` });
+  const sx = 520, sy = 300, [cx, cy] = cursorAt(t);
+  const selOn = t >= 4.6 && t < 6.5;
+  const ex = selOn ? Math.max(cx, sx + 2) : 1180, ey = selOn ? Math.max(cy, sy + 2) : 700;
+  css("sel", { display: selOn ? "block" : "none", left: sx + "px", top: sy + "px", width: ex - sx + "px", height: ey - sy + "px",
+    boxShadow: `0 0 0 9999px rgba(0,0,0,${t < 4.6 ? 0 : .38 * frozen})` });
+  css("selsize", { display: selOn ? "block" : "none", left: ex + 10 + "px", top: ey + 10 + "px" });
+  $("selsize").textContent = `${Math.round(ex - sx)} × ${Math.round(ey - sy)}`;
+  css("flash", { opacity: t > 6.45 && t < 6.9 ? (1 - p(t, 6.5, 6.9)) * .55 * Math.min(1, (t - 6.45) / .05) : 0 });
+
+  // The shelf: tab card (newest), the fanned stack above it, search
+  const flyK = io(p(t, 6.55, 7.5));
+  const fanOpen = Math.max(out(p(t, 10.6, 11.3)) * (1 - io(p(t, 17.4, 17.9))), out(p(t, 23.0, 23.6)) * (1 - io(p(t, 26.5, 27.0))));
+  const searchK = io(p(t, 24.9, 25.6));
+  const typed = "invoice".slice(0, Math.floor(clamp((t - 23.8) / 1.0) * 7));
+  order.forEach((k, i) => {
+    const c = cards[k];
+    let x = CARD_X, y = TAB_Y - i * STEP, o = 1, s = 1, ring = "";
+    if (k === "chart") {
+      // The capture flies from the selection to the edge.
+      if (t < 6.55) o = 0;
+      else if (t < 7.5) {
+        const w = lerp(660, 236, flyK), h = lerp(400, 150, flyK);
+        x = lerp(sx, CARD_X, flyK); y = lerp(sy, TAB_Y, flyK); s = w / 236;
+        css(c, { transformOrigin: "0 0" });
+      }
+    } else {
+      const k2 = out(clamp(fanOpen * 1.6 - i * .15));
+      x = lerp(W + 20, CARD_X, k2); o = k2;
+    }
+    if (searchK > 0) {
+      if (k === "invoice") { y = lerp(y, TAB_Y, searchK); ring = `, 0 0 0 ${3 * searchK}px #0a84ff`; }
+      else o *= 1 - searchK * (k === "chart" ? 1 : 1);
+    }
+    if (k === "chart" && t >= 7.5) o *= 1 - searchK;
+    css(c, { left: x + "px", top: y + "px", opacity: o, transform: k === "chart" && t < 7.5 ? `scale(${s})` : "none",
+      boxShadow: `0 12px 30px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.12)${ring}` });
+  });
+  css("invword", { background: `rgba(255,214,10,${searchK})` });
+  const bdg = inOut(t, 7.5, 9.8, .3);
+  css(badge, { opacity: bdg, transform: `scale(${lerp(.6, 1, back(p(t, 7.5, 7.85)))})` });
+  const sOpen = out(p(t, 23.0, 23.6)) * (1 - io(p(t, 26.5, 27.0)));
+  // With one match left, the search field slides down to sit on top of it.
+  css("shelfsearch", { left: lerp(W + 20, CARD_X, sOpen) + "px", top: lerp(TAB_Y - 4 * STEP - 52, TAB_Y - 52, searchK) + "px", opacity: sOpen });
+  $("sq").innerHTML = typed ? `<span class="q">${typed}</span>` + (t < 25.6 ? '<span class="caret"></span>' : "") : `Search text in screenshots${t > 23.6 ? '' : ''}`;
+  if (!typed) css("sq", {});
+
+  // Drag a card into the chat
+  const chatIn = out(p(t, 13.8, 14.4)) * (1 - p(t, 17.9, 18.3));
+  css("chat", { opacity: chatIn, transform: `translateY(${(1 - out(p(t, 13.8, 14.4))) * 30}px)` });
+  const dragging = t >= 15.0 && t < 16.45;
+  css("ghost", { display: dragging ? "block" : "none", left: cx - 100 + "px", top: cy - 60 + "px", opacity: .92, transform: "rotate(-3deg)" });
+  css($("ghost").querySelector(".plus"), { opacity: t > 15.8 ? 1 : 0 });
+  const sentK = out(p(t, 16.45, 16.9));
+  css("sent", { opacity: sentK, transform: `translateY(${(1 - sentK) * 20}px) scale(${lerp(.9, 1, sentK)})`, transformOrigin: "100% 0" });
+
+  // The editor: a box, a label with a tail, then ⌘C
+  const edIn = out(p(t, 18.0, 18.5)), edOut = io(p(t, 22.4, 22.9));
+  css("editor", { opacity: edIn * (1 - edOut), transform: `scale(${lerp(.96, 1, edIn) * lerp(1, .7, edOut)}) translate(${edOut * 500}px, ${edOut * 260}px)` });
+  $("tBox").classList.toggle("on", t < 19.7); $("tText").classList.toggle("on", t >= 19.7);
+  let svg = "";
+  const ox = 360, oy = 120;                                // editor window origin
+  if (t >= 18.9) {                                         // the box around the headline
+    const [bx, by] = t < 19.6 ? [cx, cy] : [830, 300];
+    svg += `<rect x="${412 - ox}" y="${195 - oy}" width="${Math.max(bx - 412, 0)}" height="${Math.max(by - 195, 0)}" rx="8" fill="none" stroke="#ff3b30" stroke-width="6"/>`;
+  }
+  if (t >= 20.3) {                                         // the label, dragged out from the tallest bar
+    const fs = 40, text = t < 21.0 ? "" : "Up 24%".slice(0, Math.floor(clamp((t - 21.0) / .8) * 6));
+    measure.font = `700 ${fs}px -apple-system, sans-serif`;
+    const tw = Math.max(measure.measureText(text || " ").width, 8);
+    const [lx, ly] = t < 21.0 ? [cx, cy] : [1280, 250];
+    const box = { x: lx - ox - tw - fs, y: ly - oy - fs * .7, w: tw + fs, h: fs * 1.4 };
+    const tip = { x: 1374 - ox, y: 380 - oy };
+    svg += `<path d="${tail(box, tip, fs)}" fill="#ff3b30" stroke="#ff3b30" stroke-width="${fs * .14}" stroke-linejoin="round"/>`;
+    svg += `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${fs * .4}" fill="#ff3b30"/>`;
+    const caretOn = t >= 21.0 && t < 21.95 && Math.floor(t * 3) % 2 === 0;
+    svg += `<text x="${box.x + fs / 2}" y="${box.y + fs * 1.05}" font-family="-apple-system, sans-serif" font-weight="700" font-size="${fs}" fill="#fff">${text}</text>`;
+    if (caretOn || (t >= 21.0 && t < 21.95 && text.length < 6)) svg += `<rect x="${box.x + fs / 2 + measure.measureText(text).width + 2}" y="${box.y + fs * .25}" width="3" height="${fs}" fill="#fff"/>`;
+  }
+  $("marks").innerHTML = svg;
+  const ck = inOut(t, 21.95, 22.7, .2);
+  css("ckeys", { left: "50%", top: "46%", opacity: ck, transform: `translate(-50%,-50%) scale(${lerp(.85, 1, back(p(t, 21.95, 22.3)))})` });
+  const hud = inOut(t, 22.5, 23.4, .2);
+  css("copyhud", { left: "50%", top: "50%", opacity: hud, transform: `translate(-50%,-50%) scale(${lerp(.9, 1, out(p(t, 22.5, 22.8)))})` });
+
+  // Captions
+  for (const d of $("caps").children) {
+    const a = +d.dataset.a, b = +d.dataset.b, k = inOut(t, a, b, .45);
+    css(d, { opacity: k, transform: `translateY(${(1 - out(p(t, a, a + .6))) * 28}px)` });
+  }
+
+  // Pointer
+  const crossOn = t >= 4.1 && t < 6.5;
+  $("cursor").innerHTML = crossOn ? CROSS : ARROW;
+  const curOn = clamp((t - 1) / .3) * (1 - p(t, 26.9, 27.2));
+  css("cursor", { opacity: curOn, transform: `translate(${cx - (crossOn ? 17 : 7)}px, ${cy - (crossOn ? 17 : 4)}px)` });
+
+  // End card
+  const endK = out(p(t, 27.0, 27.6));
+  css("end", { opacity: endK });
+  const kids = $("end").firstElementChild.children;
+  [...kids].forEach((el, i) => {
+    const k = out(p(t, 27.3 + i * .18, 27.9 + i * .18));
+    css(el, { opacity: k, transform: `translateY(${(1 - k) * 24}px)` + (i === 0 ? ` scale(${lerp(.8, 1, back(p(t, 27.3, 27.9)))})` : "") });
+  });
+}
+window.render = render;
+window.DURATION = 30;
+
+// In a normal browser: play in real time, or hold one moment with #t=12.5
+if (!navigator.webdriver) {
+  const hold = parseFloat((location.hash.match(/t=([\d.]+)/) || [])[1]);
+  if (!isNaN(hold)) render(hold);
+  else { const t0 = performance.now(); (function tick() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(tick); })(); }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "sidesnap-ad",
+  "private": true,
+  "description": "Renders ad.html frame by frame into an MP4 (node render.mjs). Needs ffmpeg.",
+  "type": "module",
+  "devDependencies": { "playwright": "1.49.1" }
+}

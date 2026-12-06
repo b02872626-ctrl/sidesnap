@@ -7,7 +7,7 @@ const out = process.env.OUT || dir;
 const b = await chromium.launch();
 const page = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 const errs = []; page.on("pageerror", e => errs.push(e.message));
-await page.goto(pathToFileURL(path.join(dir, "ad.html")).href);
+await page.goto(pathToFileURL(path.join(dir, process.env.FILE || "ad.html")).href);
 await page.waitForLoadState("networkidle");
 for (const t of process.argv.slice(2)) {
   await page.evaluate(t => render(t), +t);

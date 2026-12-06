@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidesnap kinetic ad</title>
+<!--
+  A 30-second kinetic-type ad, 1920×1080. render(t) draws the frame at t
+  seconds; render.mjs steps through it (FILE=kinetic.html node render.mjs).
+  Open it in a browser to play it live, or add #t=12 to hold one moment.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #08080b; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif; color: #f5f5f7; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(140px); opacity: .55; }
+  .layer { position: absolute; inset: 0; }
+  .w { position: absolute; font-weight: 800; letter-spacing: -0.045em; line-height: .9; white-space: nowrap; will-change: transform; }
+  .mask { position: absolute; overflow: hidden; padding: 0 .06em .12em; }
+  .mask > span { display: inline-block; }
+  .card { position: absolute; width: 300px; height: 190px; border-radius: 18px; overflow: hidden; background: #1c1c21; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12); }
+  .bars { position: absolute; left: 10%; right: 10%; bottom: 12%; top: 34%; display: flex; gap: 6%; align-items: flex-end; }
+  .bars i { flex: 1; border-radius: 6px 6px 2px 2px; background: linear-gradient(#4aa3ff, #0a84ff); }
+  .ctitle { position: absolute; left: 10%; top: 12%; font-weight: 700; font-size: 20px; }
+  .doc { background: #fbfbfd; padding: 26px 24px; } .doc i { display: block; height: 11px; border-radius: 6px; background: #d4d4da; margin-bottom: 13px; } .doc i:first-child { width: 55%; background: #8e8e93; height: 15px; }
+  .term { background: #0b0b0d; padding: 22px; font: 17px/1.6 "SF Mono", Menlo, monospace; color: #9fe39f; }
+  .photo { background: linear-gradient(160deg, #ff9f6b, #ff5e7e 40%, #5b3ea8 75%, #1d2a6b); }
+  .chip { position: absolute; padding: 14px 26px 14px 18px; border-radius: 999px; background: rgba(28,28,33,.92); box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 18px 40px rgba(0,0,0,.45); font-size: 34px; font-weight: 700; display: flex; gap: 14px; align-items: center; }
+  .chip .ok { width: 40px; height: 40px; border-radius: 50%; background: #34c759; display: grid; place-items: center; font-size: 24px; }
+  .corner { position: absolute; width: 70px; height: 70px; border: 0 solid #fff; }
+  .pill { position: absolute; height: 96px; border-radius: 48px; background: rgba(32,32,38,.95); box-shadow: 0 0 0 1.5px rgba(255,255,255,.16), 0 30px 70px rgba(0,0,0,.5); display: flex; align-items: center; padding: 0 40px; gap: 22px; font-size: 46px; font-weight: 600; }
+  .frag { position: absolute; font-weight: 700; color: #5a5a63; white-space: nowrap; }
+  .caret { display: inline-block; width: 4px; height: 1em; background: #0a84ff; vertical-align: -0.12em; margin-left: 3px; }
+  #flash { position: absolute; inset: 0; background: #fff; pointer-events: none; }
+  #end img { position: absolute; width: 220px; height: 220px; filter: drop-shadow(0 30px 60px rgba(0,0,0,.6)); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow" id="g1" style="width:900px;height:900px;background:#0a3dff"></div>
+  <div class="glow" id="g2" style="width:800px;height:800px;background:#7a2cff"></div>
+  <div id="scenes"></div>
+  <div id="flash"></div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const p = (t, a, b) => clamp((t - a) / (b - a));
+const out = x => 1 - Math.pow(1 - x, 4);
+const io = x => x < .5 ? 8 * x ** 4 : 1 - Math.pow(-2 * x + 2, 4) / 2;
+const spring = x => x >= 1 ? 1 : 1 - Math.exp(-6.5 * x) * Math.cos(11 * x);     // settles with a little overshoot
+const lerp = (a, b, x) => a + (b - a) * x;
+const S = (el, s) => Object.assign(el.style, s);
+const W = 1920, H = 1080;
+const root = document.getElementById("scenes");
+function el(html, cls = "", style = "") {
+  const d = document.createElement("div"); d.className = cls; d.style.cssText = style; d.innerHTML = html; root.appendChild(d); return d;
+}
+// A word that rises out of a mask. Returns a function that sets it for time t.
+function word(text, { x, y, size, color = "#f5f5f7", anchor = "left" }) {
+  const m = el(`<span>${text}</span>`, "mask w", `font-size:${size}px;color:${color}`);
+  const span = m.firstChild;
+  return (t, a, b, opts = {}) => {
+    const show = t >= a && t < b;
+    m.style.display = show ? "block" : "none";
+    if (!show) return m;
+    const k = out(p(t, a, a + (opts.dur || .45)));
+    const leave = p(t, b - .3, b);
+    const w = m.offsetWidth;
+    const left = anchor === "center" ? x - w / 2 : anchor === "right" ? x - w : x;
+    S(m, { left: left + (opts.dx || 0) + "px", top: y + "px", opacity: 1 - leave });
+    S(span, { transform: `translateY(${(1 - k) * 110 + leave * -40}%)` });
+    return m;
+  };
+}
+const cardHTML = {
+  chart: '<div class="ctitle">Revenue</div><div class="bars"><i style="height:35%"></i><i style="height:52%"></i><i style="height:43%"></i><i style="height:64%"></i><i style="height:56%"></i><i style="height:95%"></i></div>',
+  doc: '<i></i><i></i><i style="width:85%"></i><i></i><i style="width:62%"></i>',
+  term: '$ npm run build<br>✓ built in 2.1s<br>$ git push',
+  photo: '',
+};
+function card(kind) { return el(cardHTML[kind], "card " + (kind === "chart" ? "" : kind)); }
+
+// ---------- 0–3s  "Screenshot." with a viewfinder snapping shut ----------
+const w1 = word("Screenshot.", { x: W / 2, y: 400, size: 230, anchor: "center" });
+const corners = [0, 1, 2, 3].map(i => el("", "corner"));
+// ---------- 3–6s  "It's copied." the word becomes a card that flies to the edge ----------
+const w2a = word("It's", { x: 200, y: 330, size: 200 });
+const w2b = word("copied.", { x: 200, y: 540, size: 200, color: "#34c759" });
+const flyCard = card("chart");
+const copied = el('<span class="ok">✓</span>Copied', "chip");
+// ---------- 6–10s  "It waits at the edge." cards stack along the right edge ----------
+const w3a = word("It waits", { x: 160, y: 300, size: 190 });
+const w3b = word("at the edge.", { x: 160, y: 500, size: 190, color: "#0a84ff" });
+const stack = ["chart", "doc", "term", "photo"].map(card);
+const edge = el("", "", "position:absolute;right:0;top:0;width:6px;height:1080px;background:linear-gradient(transparent,#0a84ff,transparent)");
+// ---------- 10–14s  "Drag it anywhere." ----------
+const w4a = word("Drag it", { x: 160, y: 250, size: 200 });
+const w4b = word("anywhere.", { x: 160, y: 460, size: 200, color: "#ff9f0a" });
+const dragCard = card("chart");
+const targets = ["💬 Chat", "✉️ Mail", "📄 Doc", "🎨 Design"].map(s => el(s, "chip", "font-size:30px;padding:14px 26px"));
+// ---------- 14–18.5s  "Mark it up." red box + labelled tail ----------
+const w5 = word('Mark it <span id="up">up.</span>', { x: W / 2, y: 380, size: 230, anchor: "center" });
+const marks = el('<svg width="1920" height="1080" style="position:absolute;left:0;top:0;overflow:visible"></svg>', "layer");
+// ---------- 18.5–23s  "Find it by the words in it." ----------
+const fragments = ["meeting notes", "invoice", "error 404", "flight QR", "receipt", "wifi password", "Q3 revenue", "invoice", "tracking code", "address", "recipe", "boarding pass"]
+  .map((s, i) => el(s, "frag", `font-size:${44 + (i % 3) * 10}px`));
+const pill = el('<span style="color:#8e8e93">⌕</span><span id="q"></span>', "pill");
+const w6 = word("Find any shot by its words.", { x: W / 2, y: 820, size: 96, anchor: "center" });
+// ---------- 23–26.5s  rapid-fire features ----------
+const rapid = [["Freeze.", "#5ac8fa"], ["Blur.", "#bf5af2"], ["Pin.", "#ff9f0a"], ["Copy text.", "#34c759"]]
+  .map(([s, c]) => word(s, { x: W / 2, y: 380, size: 260, anchor: "center", color: c }));
+// ---------- 26.5–30s  end card ----------
+const icon = el('<img src="../../site/icon.png" alt="">', "", "position:absolute;left:0;top:0");
+const wEnd = word("Sidesnap", { x: W / 2, y: 540, size: 170, anchor: "center" });
+const tag = el("Every screenshot, on a shelf at the edge of your Mac.", "", "position:absolute;width:1920px;text-align:center;top:740px;font-size:40px;color:#c7c7cc;font-weight:500");
+const cta = el("Free for Mac · sidesnap.typewellapp.workers.dev", "", "position:absolute;width:1920px;text-align:center;top:820px;font-size:30px;color:#8e8e93;font-weight:600");
+
+// The label tail, same shape as the app's.
+function tail(box, tip, fs) {
+  const half = fs * .4, flare = fs * .3, keep = fs * .64 + half + flare;
+  const cl = (v, lo, hi) => lo < hi ? Math.min(Math.max(v, lo), hi) : (lo + hi) / 2;
+  let b0, b1, p0, p1;
+  if (tip.y > box.y + box.h || tip.y < box.y) {
+    const y = tip.y > box.y + box.h ? box.y + box.h - 1 : box.y + 1, x = cl(tip.x, box.x + keep, box.x + box.w - keep);
+    b0 = [x - half, y]; b1 = [x + half, y]; p0 = [x - half - flare, y]; p1 = [x + half + flare, y];
+  } else {
+    const x = tip.x > box.x + box.w ? box.x + box.w - 1 : box.x + 1, y = cl(tip.y, box.y + keep, box.y + box.h - keep);
+    b0 = [x, y - half]; b1 = [x, y + half]; p0 = [x, y - half - flare]; p1 = [x, y + half + flare];
+  }
+  const tw = b => { const dx = tip.x - b[0], dy = tip.y - b[1], l = Math.max(Math.hypot(dx, dy), 1), d = Math.min(flare, l / 2); return [b[0] + dx / l * d, b[1] + dy / l * d]; };
+  return `M${p0} Q${b0} ${tw(b0)} L${tip.x},${tip.y} L${tw(b1)} Q${b1} ${p1} Z`;
+}
+
+// ---------- the frame at time t ----------
+function render(t) {
+  // Slowly drifting light behind everything
+  S(document.getElementById("g1"), { left: 200 + Math.sin(t * .35) * 260 + "px", top: -200 + Math.cos(t * .27) * 160 + "px" });
+  S(document.getElementById("g2"), { left: 1000 + Math.cos(t * .3) * 300 + "px", top: 400 + Math.sin(t * .22) * 200 + "px" });
+
+  // 0–3: Screenshot. The viewfinder corners close in on the word, then a shutter flash.
+  const word1 = w1(t, .2, 3.05, { dur: .55 });
+  const ck = spring(p(t, 1.0, 1.8));
+  const rect = { x: 960 - lerp(1000, 760, ck), y: 540 - lerp(470, 230, ck), w: 2 * lerp(1000, 760, ck), h: 2 * lerp(470, 230, ck) };
+  corners.forEach((c, i) => {
+    const r = i % 2, b = i > 1;
+    S(c, { display: t > .9 && t < 3.05 ? "block" : "none", left: (r ? rect.x + rect.w - 70 : rect.x) + "px", top: (b ? rect.y + rect.h - 70 : rect.y) + "px",
+      borderTopWidth: b ? 0 : "8px", borderBottomWidth: b ? "8px" : 0, borderLeftWidth: r ? 0 : "8px", borderRightWidth: r ? "8px" : 0,
+      opacity: 1 - p(t, 2.75, 3.05) });
+  });
+  S(document.getElementById("flash"), { opacity: t > 2.0 && t < 2.6 ? (1 - p(t, 2.05, 2.6)) * .85 : 0 });
+
+  // 3–6: It's copied. A card shoots across and parks on the right edge; a Copied chip pops.
+  w2a(t, 3.1, 6.1); w2b(t, 3.3, 6.1);
+  const fk = io(p(t, 3.4, 4.3));
+  S(flyCard, { display: t >= 3.4 && t < 6.1 ? "block" : "none", left: lerp(-360, W - 300 - 120, fk) + "px", top: lerp(930, 420, Math.pow(fk, 3)) + "px",
+    transform: `rotate(${lerp(-14, 0, fk)}deg) scale(${lerp(.8, 1.35, spring(p(t, 3.4, 4.6)))})`, opacity: 1 - p(t, 5.8, 6.1) });
+  const cpk = spring(p(t, 4.3, 4.9));
+  S(copied, { display: t >= 4.3 && t < 6.1 ? "flex" : "none", left: W - 300 - 120 - 40 + "px", top: 330 + "px", transform: `scale(${cpk})`, opacity: 1 - p(t, 5.8, 6.1) });
+
+  // 6–10: It waits at the edge. Cards fan up the right edge, one after another.
+  w3a(t, 6.2, 10.1); w3b(t, 6.4, 10.1);
+  stack.forEach((c, i) => {
+    const k = spring(p(t, 6.6 + i * .18, 7.5 + i * .18)), lv = io(p(t, 9.7, 10.1));
+    S(c, { display: t >= 6.5 && t < 10.1 ? "block" : "none", left: lerp(W + 40, W - 330, k) + lv * 400 + "px", top: 820 - i * 215 + "px", transform: `rotate(${(1 - k) * 8}deg)` });
+  });
+  S(edge, { opacity: t > 6.6 && t < 10.1 ? .5 + .5 * Math.sin(t * 4) : 0 });
+
+  // 10–14: Drag it anywhere. A card arcs through four destinations.
+  w4a(t, 10.2, 14.1); w4b(t, 10.4, 14.1);
+  const spots = [[1150, 720], [1500, 520], [1180, 300], [1560, 150]];
+  targets.forEach((c, i) => {
+    const k = spring(p(t, 10.5 + i * .12, 11.2 + i * .12));
+    const hit = t > 11.4 + i * .65 && t < 11.4 + i * .65 + .35;
+    S(c, { display: t >= 10.5 && t < 14.1 ? "flex" : "none", left: spots[i][0] - 60 + "px", top: spots[i][1] + 130 + "px",
+      transform: `scale(${k * (hit ? 1.12 : 1)})`, boxShadow: hit ? "0 0 0 4px #ff9f0a, 0 18px 40px rgba(0,0,0,.45)" : "", opacity: 1 - p(t, 13.8, 14.1) });
+  });
+  // The card hops from spot to spot.
+  const hop = clamp((t - 11.0) / .65, 0, 3.999), hi = Math.floor(hop), hk = io(hop - hi);
+  const from = spots[Math.max(hi, 0)], to = spots[Math.min(hi + 1, 3)];
+  S(dragCard, { display: t >= 10.6 && t < 14.1 ? "block" : "none", left: lerp(from[0], to[0], hk) + "px", top: lerp(from[1], to[1], hk) - Math.sin(hk * Math.PI) * 90 - 100 + "px",
+    transform: `rotate(${Math.sin(t * 6) * 4}deg) scale(${spring(p(t, 10.6, 11.2)) * .8})`, opacity: 1 - p(t, 13.8, 14.1) });
+
+  // 14–18.5: Mark it up. A box draws round "up", then a label with a tail points at it.
+  const m5 = w5(t, 14.2, 18.6);
+  let svg = "";
+  if (t >= 14.9 && t < 18.6) {
+    // Box the word "up." where it actually landed.
+    const r = document.getElementById("up").getBoundingClientRect();
+    const box = { x: r.left + 8, y: r.top - 10, w: r.width + 14, h: r.height + 6 };
+    const perim = 2 * (box.w + box.h), dk = out(p(t, 14.9, 15.6));
+    svg += `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="22" fill="none" stroke="#ff3b30" stroke-width="12" stroke-dasharray="${perim}" stroke-dashoffset="${perim * (1 - dk)}" stroke-linecap="round"/>`;
+    if (t >= 15.8) {
+      const fs = 60, txt = "Look here".slice(0, Math.floor(clamp((t - 16.2) / .6) * 9));
+      const lk = spring(p(t, 15.8, 16.5));
+      const tip = { x: box.x + box.w / 2, y: box.y + box.h + 6 };
+      const lb = { x: tip.x - 240, y: tip.y + 150, w: 372 * lk, h: fs * 1.45 };
+      svg += `<g opacity="${1 - p(t, 18.3, 18.6)}"><path d="${tail(lb, tip, fs)}" fill="#ff3b30" stroke="#ff3b30" stroke-width="${fs * .14}" stroke-linejoin="round"/>`;
+      svg += `<rect x="${lb.x}" y="${lb.y}" width="${lb.w}" height="${lb.h}" rx="${fs * .4}" fill="#ff3b30"/>`;
+      svg += `<text x="${lb.x + fs * .5}" y="${lb.y + fs * 1.08}" font-family="-apple-system, sans-serif" font-weight="800" font-size="${fs}" fill="#fff">${txt}</text></g>`;
+    }
+  }
+  marks.firstChild.innerHTML = svg;
+
+  // 18.5–23: Find it. Fragments of text float; typing "invoice" lights up the matches.
+  const typed = "invoice".slice(0, Math.floor(clamp((t - 19.4) / .9) * 7));
+  const found = p(t, 20.4, 20.9);
+  fragments.forEach((f, i) => {
+    const show = t >= 18.6 && t < 23.1;
+    const col = i % 4, row = Math.floor(i / 4);
+    const k = out(p(t, 18.6 + i * .05, 19.3 + i * .05));
+    const match = f.textContent === "invoice";
+    S(f, { display: show ? "block" : "none", left: 180 + col * 430 + (row % 2) * 120 + Math.sin(t * .8 + i) * 14 + "px", top: 140 + row * 170 + Math.cos(t * .7 + i) * 10 + (1 - k) * 60 + "px",
+      opacity: k * (match ? 1 : lerp(1, .18, found)) * (1 - p(t, 22.8, 23.1)),
+      color: match ? (found > 0 ? `rgb(${lerp(90, 255, found)},${lerp(90, 214, found)},${lerp(99, 10, found)})` : "#5a5a63") : "#5a5a63",
+      transform: `scale(${match ? 1 + found * .35 : 1})` });
+  });
+  const pk = spring(p(t, 18.9, 19.5));
+  S(pill, { display: t >= 18.9 && t < 23.1 ? "flex" : "none", left: W / 2 - 330 + "px", top: 620 + "px", width: "660px", transform: `scale(${pk})`, opacity: 1 - p(t, 22.8, 23.1) });
+  document.getElementById("q").innerHTML = typed ? `${typed}${t < 20.4 ? '<span class="caret"></span>' : ""}` : '<span style="color:#6e6e73">Search text in screenshots</span>';
+  w6(t, 20.7, 23.1);
+
+  // 23–26.5: rapid-fire, each word punches in and is cut by the next.
+  rapid.forEach((r, i) => {
+    const a = 23.1 + i * .85, m = r(t, a, a + .85, { dur: .25 });
+    if (t >= a && t < a + .85) S(m, { transform: `scale(${lerp(1.25, 1, spring(p(t, a, a + .5)))})` });
+  });
+
+  // 26.5–30: end card
+  const ik = spring(p(t, 26.6, 27.4));
+  S(icon, { display: t >= 26.6 ? "block" : "none", left: W / 2 - 110 + "px", top: 270 - (1 - ik) * 40 + "px", transform: `scale(${ik}) rotate(${(1 - ik) * -12}deg)`, transformOrigin: "110px 110px" });
+  wEnd(t, 26.9, 99, { dur: .55 });
+  S(tag, { opacity: out(p(t, 27.4, 28.0)), transform: `translateY(${(1 - out(p(t, 27.4, 28.0))) * 20}px)` });
+  S(cta, { opacity: out(p(t, 27.8, 28.4)), transform: `translateY(${(1 - out(p(t, 27.8, 28.4))) * 20}px)` });
+}
+window.render = render;
+window.DURATION = 30;
+
+if (!navigator.webdriver) {
+  const hold = parseFloat((location.hash.match(/t=([\d.]+)/) || [])[1]);
+  if (!isNaN(hold)) render(hold);
+  else { const t0 = performance.now(); (function tick() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(tick); })(); }
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 // Renders ad.html into sidesnap-ad.mp4: steps render(t) frame by frame (so
 // timing is exact however slow the machine is) and pipes the frames to ffmpeg.
-//   npm install && node render.mjs          (60 fps; FPS=30 node render.mjs for a quick draft)
+//   npm install && node render.mjs          (60 fps; FPS=30 for a quick draft;
+//   FILE=kinetic.html OUT=sidesnap-kinetic.mp4 for the kinetic-type version)
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -14,7 +15,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = [];
 page.on("pageerror", e => errors.push(e.message));
-await page.goto(pathToFileURL(path.join(dir, "ad.html")).href);
+await page.goto(pathToFileURL(path.join(dir, process.env.FILE || "ad.html")).href);
 await page.waitForLoadState("networkidle");
 await page.evaluate(() => document.fonts.ready);
 const duration = await page.evaluate(() => window.DURATION);

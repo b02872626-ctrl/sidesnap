@@ -8,3 +8,4 @@ dist/
 node_modules/
 site/downloads/
 site/updates/
+!site/media/*.mp4

@@ -3,164 +3,247 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sidesnap: every screenshot, on a shelf at the edge of your Mac</title>
-<meta name="description" content="A free Mac app: every screenshot is copied and kept on a shelf at the edge of your screen, ready to drag into any app. Nothing leaves your Mac.">
-<meta name="color-scheme" content="dark">
-<meta property="og:title" content="Sidesnap: every screenshot, on a shelf at the edge of your Mac">
+<title>Sidesnap: screenshots that wait at the edge of your Mac</title>
+<meta name="description" content="A free, open-source Mac app: every screenshot is copied and kept on a shelf at the edge of your screen, ready to drag into any app. Nothing leaves your Mac.">
+<meta name="color-scheme" content="light">
+<meta property="og:title" content="Sidesnap: screenshots that wait at the edge of your Mac">
 <meta property="og:description" content="Take a screenshot and it's already copied. Your recent shots wait at the edge of your screen, ready to drag into any app.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#0e0e10">
+<meta property="og:image" content="media/sidesnap-ad-poster.jpg">
+<meta name="theme-color" content="#f3f3f1">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="wrap top">
-  <a class="brand" href="#top"><img src="icon.png" alt="">Sidesnap</a>
-  <nav aria-label="Sections">
-    <a class="hide-sm" href="#privacy">Privacy</a>
-    <a class="hide-sm" href="#install">Install</a>
-    <a class="hide-sm" href="#faq">Questions</a>
-    <a class="gh" href="https://github.com/b02872626-ctrl/sidesnap" target="_blank" rel="noopener" aria-label="Sidesnap on GitHub" title="Open source on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
-    <a class="pill" href="downloads/Sidesnap.dmg" download>Download</a>
-  </nav>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#top"><img src="icon.png" alt="">Sidesnap</a>
+    <nav aria-label="Sections">
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#privacy">Privacy</a>
+      <a class="hide-sm" href="#faq">Questions</a>
+      <a class="gh" href="https://github.com/b02872626-ctrl/sidesnap" target="_blank" rel="noopener" aria-label="Sidesnap on GitHub" title="Open source on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <a class="pill" href="downloads/Sidesnap.dmg" download>Download</a>
+    </nav>
+  </div>
 </header>
 
 <main id="top">
-  <section class="hero-band">
-    <div class="wrap hero">
-      <div class="hero-copy">
-        <h1>Screenshot.<br>It's copied.<br><span>It waits at the edge.</span></h1>
-        <p class="lede">A free shelf for your Mac's screenshots. Point at the right edge to grab one again.</p>
-        <div class="cta">
-          <a class="button" href="downloads/Sidesnap.dmg" download id="download">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
-            Download for Mac
-          </a>
-          <span class="fine">Free · Version 1.0.5 · 2.5 MB · macOS 14 or later</span>
+  <!-- Hero -->
+  <section class="hero wrap">
+    <h1>Screenshots that<br>wait for you.</h1>
+    <p class="lede">Take a screenshot and it's already copied. It waits at the edge of your screen, ready to drag into any app.</p>
+    <p class="lede-2">Free, open source, and everything stays on your Mac.</p>
+    <div class="cta">
+      <a class="button" href="downloads/Sidesnap.dmg" download id="download">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+        Download for Mac
+      </a>
+      <span class="fine">Version 1.0.5 · 2.5 MB · macOS 14 or later</span>
+    </div>
+  </section>
+
+  <!-- Try it: a small desktop you can take a screenshot of -->
+  <section class="wrap demo-wrap" aria-label="Try Sidesnap">
+    <div class="stage-box" id="stageBox">
+      <div class="stage" id="stage">
+        <div class="menubar"><img src="icon.png" alt=""><span>Sidesnap</span><span class="mb-r">Mon 9:41</span></div>
+
+        <div class="win w-chart" id="chartWin">
+          <div class="wbar"><i></i><i></i><i></i><span>Q3 report</span></div>
+          <div class="chart" id="chartArea">
+            <div class="ch-title">Sign-ups by month</div>
+            <div class="ch-bars"><i style="--h:34%"></i><i style="--h:46%"></i><i style="--h:41%"></i><i style="--h:63%"></i><i style="--h:78%"></i><i class="hi" style="--h:96%"></i></div>
+            <div class="ch-x"><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span></div>
+          </div>
+          <div class="w-lines"><i style="width:62%"></i><i style="width:80%"></i><i style="width:48%"></i></div>
+        </div>
+
+        <div class="win w-chat" id="chatWin">
+          <div class="wbar"><i></i><i></i><i></i><span>Maya</span></div>
+          <div class="msgs" id="msgs">
+            <div class="msg them">Morning! Can you send me the sign-ups chart?</div>
+          </div>
+          <div class="drop-hint">Drop it here</div>
+          <div class="compose">Message</div>
+        </div>
+
+        <!-- Sidesnap's shelf -->
+        <div class="shelf" id="shelf" aria-label="Sidesnap shelf">
+          <div class="sh-card sh-old sh-doc"><i></i><i style="width:80%"></i><i style="width:64%"></i></div>
+          <div class="sh-card sh-old sh-photo"></div>
+        </div>
+        <div class="edge-tab" aria-hidden="true"></div>
+
+        <div class="sel" id="sel"><span class="sel-size" id="selSize"></span></div>
+        <div class="flash" id="flash"></div>
+        <span class="copied-chip" id="copied">Copied</span>
+
+        <div class="hand n-drag" id="noteDrag" aria-hidden="true">
+          <span>Drag this shot</span>
+          <svg viewBox="0 0 90 60"><path d="M6 8c26-6 52 4 68 34"/><path d="M62 40l12 4 2-13"/></svg>
         </div>
       </div>
     </div>
 
-    <!-- Sidesnap's shelf, at its real size, at the right edge of the page -->
-    <div class="shelf" role="img" aria-label="Sidesnap's shelf at the right edge of the screen, holding four recent screenshots">
-      <div class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>Search text in screenshots</div>
-      <div class="shot s-chart out"><div class="bar"></div><div class="bars"><i style="height:35%"></i><i style="height:48%"></i><i style="height:44%"></i><i style="height:66%"></i><i style="height:92%"></i></div><span class="copied">Copied</span></div>
-      <div class="shot s-doc"><i></i><i style="width:92%"></i><i style="width:86%"></i><i style="width:70%"></i><i style="width:80%"></i></div>
-      <div class="shot s-photo"></div>
-      <div class="shot s-term">$ npm run build<br><span>compiled in 2.1s</span><br>$</div>
+    <div class="demo-controls">
+      <button class="keys-btn" id="shoot" type="button" aria-describedby="shootHint">
+        <span class="key">⌥</span><span class="key">⇧</span><span class="key">S</span>
+      </button>
+      <p class="demo-hint" id="shootHint" aria-live="polite">Press <strong>⌥⇧S</strong>, or click the keys, to take a screenshot.</p>
     </div>
   </section>
 
-  <section class="wrap" aria-label="What it does">
-    <div class="tiles">
-      <article class="tile">
-        <div class="art keys" aria-hidden="true"><span class="key">⌥</span><span class="key">⇧</span><span class="key lit">S</span></div>
-        <div class="cap"><h3>Select. Copied.</h3><p>Space for a window, ⌥S for the screen.</p></div>
-      </article>
+  <!-- Numbers -->
+  <section class="wrap stats" aria-label="At a glance">
+    <div class="stat"><b>0</b><h3>Uploads</h3><p>Shots, and the text inside them, are read and kept on your Mac.</p></div>
+    <div class="stat"><b>10</b><h3>Markup tools</h3><p>Arrow, box, text with a pointer, blur, highlight, pen, steps and more.</p></div>
+    <div class="stat"><b>30</b><h3>Days on the shelf</h3><p>Then they clear themselves, unless you pin the ones you want to keep.</p></div>
+  </section>
 
-      <article class="tile">
-        <div class="art" aria-hidden="true">
-          <div class="win abs" style="left:24px; right:24px; top:22px; height:210px">
-            <div class="win-bar" style="height:30px"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span style="margin-left:14px; padding:3px 8px; border-radius:5px; background:rgba(255,255,255,.12); font-size:11px">Share</span></div>
-            <div class="lines"><i style="width:70%"></i><i style="width:85%"></i><i style="width:60%"></i></div>
-          </div>
-          <div class="menu abs" style="left:66px; top:50px; width:150px"><div class="on">Copy Link</div><div>Mail</div><div>Messages</div><div>AirDrop</div></div>
-          <div class="sel abs" style="left:58px; top:42px; width:168px; height:124px"></div>
-          <svg class="abs" style="left:216px; top:156px" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#f5f5f7" stroke-width="1.6"><path d="M11 1v20M1 11h20"/></svg>
-          <span class="tag abs" style="left:58px; top:172px">168 × 124</span>
-          <span class="badge abs" style="right:18px; top:14px"><svg width="10" height="10" viewBox="0 0 10 10" fill="#f5f5f7"><rect x="1.5" y="1" width="2.4" height="8" rx=".8"/><rect x="6.1" y="1" width="2.4" height="8" rx=".8"/></svg>Screen frozen</span>
-        </div>
-        <div class="cap"><h3>The screen holds still</h3><p>Menus and popups stay put while you select.</p></div>
-      </article>
-
-      <article class="tile">
-        <div class="art" aria-hidden="true">
-          <div class="win abs" style="left:22px; top:22px; width:200px; height:166px">
-            <div class="win-bar" style="height:26px"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span style="margin-left:8px; font-size:10px; color:#8e8e93">To: <span style="color:#f5f5f7">Maya</span></span></div>
-            <div style="padding:10px"><span class="bubble">Send me the chart?</span></div>
-            <div class="drop abs" style="left:10px; right:10px; bottom:10px; height:70px"></div>
-          </div>
-          <div class="abs" style="right:-40px; top:16px; display:flex; flex-direction:column; gap:7px">
-            <i class="mini" style="background:#f5f5f7"></i>
-            <i class="mini" style="background:url(images/desktop-earth.jpg) center/cover"></i>
-            <i class="mini" style="background:#0a0a0c; box-shadow:0 0 0 .5px rgba(255,255,255,.15), 0 6px 16px rgba(0,0,0,.5)"></i>
-          </div>
-          <div class="abs" style="left:120px; top:96px; width:96px; height:60px; border-radius:6px; background:#f5f5f7; opacity:.9; transform:rotate(5deg)"></div>
-          <div class="abs" style="left:112px; top:92px; width:96px; height:60px; border-radius:6px; background:#1c1c1f; box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 14px 30px rgba(0,0,0,.6); overflow:hidden; transform:rotate(-3deg)">
-            <div class="bars" style="height:44px; gap:3px; padding:8px 10px 0"><i style="height:40%"></i><i style="height:60%"></i><i style="height:55%"></i><i style="height:95%"></i></div>
-          </div>
-          <span class="count abs" style="left:196px; top:84px">2</span>
-          <svg class="abs" style="left:150px; top:132px" width="18" height="24" viewBox="0 0 18 24"><path d="M2 2v17l4.5-4.2 3 6.6 3-1.4-3-6.4H16z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>
-          <span class="plus abs" style="left:164px; top:150px">+</span>
-        </div>
-        <div class="cap"><h3>Drag it anywhere</h3><p>One shot or several, into any app.</p></div>
-      </article>
-
-      <article class="tile">
-        <div class="art find" aria-hidden="true">
-          <div class="field"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>invoice</div>
-          <div class="paper">Order 1042<br><mark>Invoice</mark> due Friday</div>
-        </div>
-        <div class="cap"><h3>Find it by its words</h3><p>Search the text inside every shot.</p></div>
-      </article>
-
-      <article class="tile">
-        <div class="art" aria-hidden="true">
-          <div class="toolbar abs" style="left:50%; top:22px; transform:translateX(-50%)"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="abs" style="left:40px; right:40px; top:70px; height:110px; border-radius:8px; background:#f5f5f7"></div>
-          <div class="abs" style="left:150px; top:92px; width:110px; height:56px; border:3px solid #ff453a; border-radius:6px"></div>
-          <svg class="abs" style="left:70px; top:110px" width="80" height="50" viewBox="0 0 80 50" fill="none" stroke="#ff453a" stroke-width="3.5" stroke-linecap="round"><path d="M4 44 72 10"/><path d="M58 8l14 2-6 13"/></svg>
-        </div>
-        <div class="cap"><h3>Mark it up, ⌘C, done</h3><p>Copying closes the editor.</p></div>
-      </article>
-
-      <article class="tile">
-        <div class="art" aria-hidden="true">
-          <div class="abs" style="left:40px; right:40px; top:30px; height:120px; border-radius:8px; background:#f5f5f7; padding:16px; display:flex; flex-direction:column; gap:8px">
-            <i style="height:6px; width:80%; background:#c7c7cc; border-radius:2px"></i><i style="height:6px; width:90%; background:#3a3a3c; border-radius:2px"></i><i style="height:6px; width:70%; background:#3a3a3c; border-radius:2px"></i><i style="height:6px; width:60%; background:#c7c7cc; border-radius:2px"></i>
-          </div>
-          <div class="abs" style="left:48px; top:56px; width:170px; height:36px; border:1.5px dashed #0a84ff; background:rgba(10,132,255,.12)"></div>
-          <span class="badge abs" style="left:50%; bottom:18px; transform:translateX(-50%); font-size:12px; border-radius:8px; padding:6px 12px">Copied 2 lines of text</span>
-        </div>
-        <div class="cap"><h3>Copy text from anything</h3><p>⌥⇧T, drag, paste. QR codes too.</p></div>
-      </article>
+  <!-- Shortcuts -->
+  <section class="wrap" id="features">
+    <div class="panel keys-panel">
+      <h2>One key per tool.</h2>
+      <p class="sub">Open a shot in the editor and press a letter. Try it here: tap a key, or type one.</p>
+      <div class="keyboard" id="keyboard" role="group" aria-label="Editor tools">
+        <button type="button" class="tk" data-k="V" data-n="Select and move marks"><span class="key">V</span><small>Select</small></button>
+        <button type="button" class="tk" data-k="A" data-n="Arrow: point at what matters"><span class="key">A</span><small>Arrow</small></button>
+        <button type="button" class="tk" data-k="T" data-n="Text: click for a label, drag to give it a pointer"><span class="key">T</span><small>Text</small></button>
+        <button type="button" class="tk" data-k="R" data-n="Box: frame the important part"><span class="key">R</span><small>Box</small></button>
+        <button type="button" class="tk" data-k="B" data-n="Blur: hide names, emails and numbers"><span class="key">B</span><small>Blur</small></button>
+        <button type="button" class="tk" data-k="H" data-n="Highlight: like a marker on paper"><span class="key">H</span><small>Highlight</small></button>
+        <button type="button" class="tk" data-k="P" data-n="Pen: draw freely"><span class="key">P</span><small>Pen</small></button>
+        <button type="button" class="tk" data-k="N" data-n="Numbered steps: 1, 2, 3 in order"><span class="key">N</span><small>Steps</small></button>
+        <button type="button" class="tk" data-k="C" data-n="Crop: keep just the part you need"><span class="key">C</span><small>Crop</small></button>
+        <button type="button" class="tk" data-k="O" data-n="Copy text from any area of the shot"><span class="key">O</span><small>Copy text</small></button>
+      </div>
+      <p class="tool-name" id="toolName" aria-live="polite">Then <span class="key sm">⌘</span><span class="key sm">C</span> copies it and closes the editor.</p>
     </div>
   </section>
 
-  <section class="wrap section center" id="privacy">
-    <h2>Nothing leaves your Mac.</h2>
-    <ul class="chips">
-      <li>No account</li><li>No tracking</li><li>Text read on your Mac</li><li>Cleared after 30 days</li><li>Open source</li>
-    </ul>
+  <!-- Feature cards, each with a tiny live demo -->
+  <section class="wrap cards">
+    <article class="card">
+      <div class="art a-mark" aria-hidden="true">
+        <div class="paper"><i style="width:70%"></i><i style="width:88%"></i><i class="target">Total: 1,240</i><i style="width:56%"></i></div>
+        <svg class="m-box" viewBox="0 0 150 46"><rect x="2" y="2" width="146" height="42" rx="7" pathLength="100"/></svg>
+        <div class="m-label">Look here</div>
+      </div>
+      <h3>Mark it up</h3>
+      <p>Boxes, arrows and labels with a rounded pointer. Drag the pointer's tip wherever you need it.</p>
+    </article>
+
+    <article class="card">
+      <div class="art a-grow" aria-hidden="true">
+        <div class="g-canvas"><div class="g-img"><i></i><i></i><i></i></div></div>
+        <svg class="g-arrow" viewBox="0 0 120 40"><path d="M4 30 110 10" pathLength="100"/><path class="head" d="M96 4l14 6-10 11" pathLength="100"/></svg>
+      </div>
+      <h3>Room to draw</h3>
+      <p>Draw past the edge and the picture grows to fit, filled with the shot's own edge color.</p>
+    </article>
+
+    <article class="card">
+      <div class="art a-find" aria-hidden="true">
+        <div class="f-field"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg><span class="f-typed">invoice</span><i class="f-caret"></i></div>
+        <div class="f-shots">
+          <div class="f-shot"><i></i><i style="width:70%"></i></div>
+          <div class="f-shot f-hit"><i style="width:80%"></i><mark>Invoice</mark><i style="width:60%"></i></div>
+          <div class="f-shot"><i style="width:60%"></i><i></i></div>
+        </div>
+      </div>
+      <h3>Find it by its words</h3>
+      <p>Search the text inside every shot on the shelf. It's read on your Mac.</p>
+    </article>
+
+    <article class="card">
+      <div class="art a-freeze" aria-hidden="true">
+        <div class="z-win"><div class="z-bar"><b>Share</b></div><div class="z-menu"><span class="on">Copy Link</span><span>Mail</span><span>Messages</span></div></div>
+        <div class="z-sel"></div>
+        <span class="z-badge"><svg viewBox="0 0 10 10"><rect x="1.5" y="1" width="2.4" height="8" rx=".8"/><rect x="6.1" y="1" width="2.4" height="8" rx=".8"/></svg>Screen frozen</span>
+      </div>
+      <h3>The screen holds still</h3>
+      <p>Menus and popups stay put while you select, so you catch them open.</p>
+    </article>
+
+    <article class="card">
+      <div class="art a-text" aria-hidden="true">
+        <div class="t-paper"><i style="width:80%"></i><i class="dk" style="width:92%"></i><i class="dk" style="width:74%"></i><i style="width:60%"></i></div>
+        <div class="t-sel"></div>
+        <span class="t-toast">Copied 2 lines of text</span>
+      </div>
+      <h3>Copy text from anything</h3>
+      <p>Press ⌥⇧T, drag over words in any app, then paste. QR codes too.</p>
+    </article>
+
+    <article class="card">
+      <div class="art a-blur" aria-hidden="true">
+        <div class="b-paper">
+          <div class="b-row"><span>From</span><b>maya@example.com</b></div>
+          <div class="b-row"><span>Ref</span><b>AB-4471-209</b></div>
+          <div class="b-brush"></div>
+        </div>
+      </div>
+      <h3>Blur what's private</h3>
+      <p>Cover names, emails or numbers before you share. The blur is baked into the copy.</p>
+    </article>
+  </section>
+
+  <!-- Privacy -->
+  <section class="wrap section" id="privacy">
+    <p class="eyebrow">Privacy</p>
+    <h2 class="big">Your screenshots stay on your Mac.</h2>
+    <div class="compare">
+      <div class="panel cmp">
+        <span class="cmp-ic" aria-hidden="true">↑</span>
+        <h3>Cloud screenshot tools upload them</h3>
+        <p>Your shot leaves your Mac, so you have to trust how another company stores, reads and deletes it.</p>
+      </div>
+      <div class="panel cmp good">
+        <span class="cmp-ic" aria-hidden="true">⌂</span>
+        <h3>Sidesnap keeps them local</h3>
+        <p>No account and no tracking. The text in your shots is read on your Mac, and the code is open for anyone to check.</p>
+      </div>
+    </div>
     <p class="note">Screen access is used only when you press a capture shortcut. Once a day Sidesnap fetches a small file to check for updates, and you can turn that off. This website counts downloads as a plain number per day, with no IP address, browser details or cookies.</p>
   </section>
 
-  <section class="wrap section install" id="install">
-    <h2 class="center">Set up in three moves</h2>
-    <p class="note center">Sidesnap is free and not signed through Apple's paid developer program, so macOS asks you to confirm it once.</p>
+  <!-- The ad -->
+  <section class="wrap section" aria-label="Sidesnap in 30 seconds">
+    <p class="eyebrow">In 30 seconds</p>
+    <div class="video panel">
+      <video src="media/sidesnap-ad.mp4" poster="media/sidesnap-ad-poster.jpg" controls muted playsinline preload="none"></video>
+    </div>
+  </section>
+
+  <!-- Install -->
+  <section class="wrap section" id="install">
+    <p class="eyebrow">Install</p>
+    <h2 class="big">Set up in three moves.</h2>
+    <p class="note">Sidesnap is free and not signed through Apple's paid developer program, so macOS asks you to confirm it once.</p>
     <ol class="steps">
-      <li>
+      <li class="panel">
         <div class="step-art" aria-hidden="true"><img src="icon.png" alt=""><svg viewBox="0 0 40 14"><path d="M2 7h32M28 2l6 5-6 5"/></svg><span class="folder"></span></div>
         <h3><span>1</span>Drag into Applications</h3>
         <p>Open the download and drag Sidesnap onto the Applications folder.</p>
       </li>
-      <li>
+      <li class="panel">
         <div class="step-art" aria-hidden="true"><span class="fake-btn">Open Anyway</span></div>
         <h3><span>2</span>Confirm it once</h3>
         <p>Open Sidesnap. Then in System Settings › Privacy &amp; Security, click Open Anyway.</p>
       </li>
-      <li>
+      <li class="panel">
         <div class="step-art" aria-hidden="true">Screen Recording <span class="switch"></span></div>
         <h3><span>3</span>Switch on Screen Recording</h3>
         <p>Let Sidesnap see the screen when you capture, then press ⌥⇧S.</p>
       </li>
     </ol>
-    <p class="note center brew">Using Homebrew? Run <code>brew trust --cask b02872626-ctrl/tap/sidesnap</code> then <code>brew install --cask b02872626-ctrl/tap/sidesnap</code></p>
   </section>
 
+  <!-- Questions -->
   <section class="wrap section faq" id="faq">
-    <h2>Questions</h2>
+    <p class="eyebrow">Questions</p>
     <details><summary>Is it really free?</summary><p>Yes. No trial, no ads, no in-app purchases.</p></details>
     <details><summary>Is it open source?</summary><p>Yes. The code is on <a href="https://github.com/b02872626-ctrl/sidesnap" target="_blank" rel="noopener">GitHub</a> under the MIT licence, so you can check exactly what it does with your screen.</p></details>
     <details><summary>Where do my screenshots go?</summary><p>Onto the shelf and your clipboard, never your Desktop. They're cleared after 30 days unless you pin them; you can change that in Settings, or save any one as a file.</p></details>
@@ -168,16 +251,35 @@
     <details><summary>How do I uninstall it?</summary><p>Click <strong>Quit Sidesnap</strong> in its menu, drag Sidesnap from Applications to the Trash, and if you like, delete <code>~/Library/Application Support/Sidesnap</code>, where the shelf lives.</p></details>
   </section>
 
-  <section class="wrap section center end">
-    <img src="icon.png" alt="">
-    <h2>Free. For people who take a lot of screenshots.</h2>
-    <a class="button" href="downloads/Sidesnap.dmg" download>Download for Mac</a>
+  <!-- Get it -->
+  <section class="wrap section">
+    <div class="panel get">
+      <img src="icon.png" alt="">
+      <h2 class="big">Less hunting.<br>More sharing.</h2>
+      <p class="sub">Free, for people who take a lot of screenshots.</p>
+      <ul class="ticks">
+        <li>Every shot copied and kept on a shelf at the screen's edge</li>
+        <li>Mark up, blur and copy text in a few keys</li>
+        <li>Open source, no account, nothing uploaded</li>
+      </ul>
+      <a class="button" href="downloads/Sidesnap.dmg" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+        Download for Mac
+      </a>
+      <p class="fine">For Macs running macOS 14 or later.</p>
+      <div class="brew">
+        <span>Or with Homebrew</span>
+        <div class="cmd"><code>brew trust --cask b02872626-ctrl/tap/sidesnap</code><button type="button" class="copy" data-copy="brew trust --cask b02872626-ctrl/tap/sidesnap">Copy</button></div>
+        <div class="cmd"><code>brew install --cask b02872626-ctrl/tap/sidesnap</code><button type="button" class="copy" data-copy="brew install --cask b02872626-ctrl/tap/sidesnap">Copy</button></div>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer class="wrap">
   <p>Open source under the MIT licence. <a href="https://github.com/b02872626-ctrl/sidesnap" target="_blank" rel="noopener">Read the code on GitHub</a>.</p>
-  <p>Photo: NASA (ISS, Expedition 64). Use does not imply NASA endorsement. Mac and macOS are trademarks of Apple Inc. Sidesnap is not affiliated with Apple.</p>
+  <p>Mac and macOS are trademarks of Apple Inc. Sidesnap is not affiliated with Apple.</p>
 </footer>
+<script src="script.js" defer></script>
 </body>
 </html>

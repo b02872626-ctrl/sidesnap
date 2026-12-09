@@ -32,7 +32,7 @@
 <main id="top">
   <!-- Hero -->
   <section class="hero wrap">
-    <h1>Screenshots that<br>wait for you.</h1>
+    <h1>Screenshots that<br><span class="hl">wait for you.</span></h1>
     <p class="lede">Take a screenshot and it's already copied. It waits at the edge of your screen, ready to drag into any app.</p>
     <p class="lede-2">Free, open source, and everything stays on your Mac.</p>
     <div class="cta">
@@ -44,62 +44,22 @@
     </div>
   </section>
 
-  <!-- Try it: a small desktop you can take a screenshot of -->
-  <section class="wrap demo-wrap" aria-label="Try Sidesnap">
-    <div class="stage-box" id="stageBox">
-      <div class="stage" id="stage">
-        <div class="menubar"><img src="icon.png" alt=""><span>Sidesnap</span><span class="mb-r">Mon 9:41</span></div>
-
-        <div class="win w-chart" id="chartWin">
-          <div class="wbar"><i></i><i></i><i></i><span>Q3 report</span></div>
-          <div class="chart" id="chartArea">
-            <div class="ch-title">Sign-ups by month</div>
-            <div class="ch-bars"><i style="--h:34%"></i><i style="--h:46%"></i><i style="--h:41%"></i><i style="--h:63%"></i><i style="--h:78%"></i><i class="hi" style="--h:96%"></i></div>
-            <div class="ch-x"><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span></div>
-          </div>
-          <div class="w-lines"><i style="width:62%"></i><i style="width:80%"></i><i style="width:48%"></i></div>
-        </div>
-
-        <div class="win w-chat" id="chatWin">
-          <div class="wbar"><i></i><i></i><i></i><span>Maya</span></div>
-          <div class="msgs" id="msgs">
-            <div class="msg them">Morning! Can you send me the sign-ups chart?</div>
-          </div>
-          <div class="drop-hint">Drop it here</div>
-          <div class="compose">Message</div>
-        </div>
-
-        <!-- Sidesnap's shelf -->
-        <div class="shelf" id="shelf" aria-label="Sidesnap shelf">
-          <div class="sh-card sh-old sh-doc"><i></i><i style="width:80%"></i><i style="width:64%"></i></div>
-          <div class="sh-card sh-old sh-photo"></div>
-        </div>
-        <div class="edge-tab" aria-hidden="true"></div>
-
-        <div class="sel" id="sel"><span class="sel-size" id="selSize"></span></div>
-        <div class="flash" id="flash"></div>
-        <span class="copied-chip" id="copied">Copied</span>
-
-        <div class="hand n-drag" id="noteDrag" aria-hidden="true">
-          <span>Drag this shot</span>
-          <svg viewBox="0 0 90 60"><path d="M6 8c26-6 52 4 68 34"/><path d="M62 40l12 4 2-13"/></svg>
-        </div>
-      </div>
-    </div>
-
-    <div class="demo-controls">
-      <button class="keys-btn" id="shoot" type="button" aria-describedby="shootHint">
-        <span class="key">⌥</span><span class="key">⇧</span><span class="key">S</span>
-      </button>
-      <p class="demo-hint" id="shootHint" aria-live="polite">Press <strong>⌥⇧S</strong>, or click the keys, to take a screenshot.</p>
+  <!-- The ad, looping in place of a hero image -->
+  <section class="wrap demo-wrap" aria-label="Sidesnap in action">
+    <div class="video panel">
+      <video id="heroVideo" src="media/sidesnap-ad.mp4" poster="media/sidesnap-ad-poster.jpg" autoplay muted loop playsinline aria-label="Maya asks for an invoice; it's found on the Sidesnap shelf, marked up and sent in 8 seconds."></video>
     </div>
   </section>
 
-  <!-- Numbers -->
-  <section class="wrap stats" aria-label="At a glance">
-    <div class="stat"><b>0</b><h3>Uploads</h3><p>Shots, and the text inside them, are read and kept on your Mac.</p></div>
-    <div class="stat"><b>10</b><h3>Markup tools</h3><p>Arrow, box, text with a pointer, blur, highlight, pen, steps and more.</p></div>
-    <div class="stat"><b>30</b><h3>Days on the shelf</h3><p>Then they clear themselves, unless you pin the ones you want to keep.</p></div>
+  <!-- The 8-second band, with the numbers under it -->
+  <section class="wrap band panel" aria-label="At a glance">
+    <p class="band-line"><span class="word-pill">8 seconds,</span> not a folder hunt.</p>
+    <p class="band-sub">From "send me the invoice" to sent, because the shot was already waiting on your shelf.</p>
+    <div class="stats">
+      <div class="stat"><b>0</b><h3>Uploads</h3><p>Shots, and the text inside them, are read and kept on your Mac.</p></div>
+      <div class="stat"><b>10</b><h3>Markup tools</h3><p>Arrow, box, text with a pointer, blur, highlight, pen, steps and more.</p></div>
+      <div class="stat"><b>30</b><h3>Days on the shelf</h3><p>Then they clear themselves, unless you pin the ones you want to keep.</p></div>
+    </div>
   </section>
 
   <!-- Shortcuts -->
@@ -125,7 +85,7 @@
 
   <!-- Feature cards, each with a tiny live demo -->
   <section class="wrap cards">
-    <article class="card">
+    <article class="card wide">
       <div class="art a-mark" aria-hidden="true">
         <div class="paper"><i style="width:70%"></i><i style="width:88%"></i><i class="target">Total: 1,240</i><i style="width:56%"></i></div>
         <svg class="m-box" viewBox="0 0 150 46"><rect x="2" y="2" width="146" height="42" rx="7" pathLength="100"/></svg>
@@ -177,7 +137,7 @@
       <p>Press ⌥⇧T, drag over words in any app, then paste. QR codes too.</p>
     </article>
 
-    <article class="card">
+    <article class="card wide">
       <div class="art a-blur" aria-hidden="true">
         <div class="b-paper">
           <div class="b-row"><span>From</span><b>maya@example.com</b></div>
@@ -187,6 +147,18 @@
       </div>
       <h3>Blur what's private</h3>
       <p>Cover names, emails or numbers before you share. The blur is baked into the copy.</p>
+    </article>
+
+    <article class="card tile-get">
+      <img class="tg-icon" src="icon.png" alt="" width="56" height="56">
+      <h3>Free, for good.</h3>
+      <p>Open source, no account, nothing to upload.</p>
+      <a class="button" href="downloads/Sidesnap.dmg" download>Download for Mac</a>
+      <div class="peek" aria-hidden="true">
+        <div class="pk-shot"><i style="width:70%"></i><i style="width:45%"></i><b></b></div>
+        <div class="pk-shot pk-chart"><u style="height:40%"></u><u style="height:65%"></u><u style="height:52%"></u><u class="hi" style="height:90%"></u></div>
+        <span>432 on shelf</span>
+      </div>
     </article>
   </section>
 
@@ -209,13 +181,6 @@
     <p class="note">Screen access is used only when you press a capture shortcut. Once a day Sidesnap fetches a small file to check for updates, and you can turn that off. This website counts downloads as a plain number per day, with no IP address, browser details or cookies.</p>
   </section>
 
-  <!-- The ad -->
-  <section class="wrap section" aria-label="Sidesnap in 30 seconds">
-    <p class="eyebrow">In 30 seconds</p>
-    <div class="video panel">
-      <video src="media/sidesnap-ad.mp4" poster="media/sidesnap-ad-poster.jpg" controls muted playsinline preload="none"></video>
-    </div>
-  </section>
 
   <!-- Install -->
   <section class="wrap section" id="install">

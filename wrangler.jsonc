@@ -12,9 +12,9 @@
   "assets": {
     "directory": "site",
     "binding": "ASSETS",
-    "run_worker_first": ["/downloads/*", "/admin", "/admin/*", "/api/*"]
+    "run_worker_first": ["/", "/appcast.xml", "/downloads/*", "/updates/*", "/admin", "/admin/*", "/api/*"]
   },
-  // One table: downloads(day, count). See migrations/.
+  // Daily counters in counts(day, kind, key, count). See migrations/.
   "d1_databases": [
     {
       "binding": "DB",

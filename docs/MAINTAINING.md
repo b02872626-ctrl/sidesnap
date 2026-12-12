@@ -32,13 +32,20 @@ any of this.
    `./publish.sh --dry-run` builds everything but deploys and commits
    nothing.
 
-## Website and download count
+## Website and stats
 
 - Live at https://sidesnap.typewellapp.workers.dev (Cloudflare Worker
   `sidesnap`, files in `site/`, code in `worker/index.js`).
-- Downloads are counted per day in the D1 database `sidesnap-stats`. No
-  visitor data is stored.
-- `/admin` shows the counts. Set its password once with
+- Plain counts per UTC day go into the `counts` table of the D1 database
+  `sidesnap-stats` (see `migrations/0002_counts.sql`): homepage visits with
+  the referring domain and country, downloads by source (site button,
+  Homebrew, in-app update), and the app's daily update check per version
+  ("active Macs"). No IP addresses, user agents, cookies or IDs are stored.
+- A new migration goes live with
+  `npx wrangler d1 migrations apply sidesnap-stats --remote`, before
+  `npx wrangler deploy`.
+- `/admin` shows the stats and `/api/stats` gives the same numbers as JSON.
+  Its password is the `ADMIN_PASSWORD` secret; set or replace it with
   `npx wrangler secret put ADMIN_PASSWORD`.
 - To change only the page (no new app version): edit `site/`, then
   `npx wrangler deploy`, then commit.

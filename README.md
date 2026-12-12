@@ -107,7 +107,7 @@ share your version with other people:
 | `Sources/Sidesnap/Migration.swift` | Brings settings over from the old name (Snapshelf) |
 | `build.sh`, `release.sh`, `publish.sh` | Dev build, release DMG, publish an update |
 | `tools/` | Signing, Sparkle download, icon drawing |
-| `site/`, `worker/`, `migrations/` | The download page (Cloudflare Worker with a per-day download count) |
+| `site/`, `worker/`, `migrations/` | The download page (Cloudflare Worker with plain per-day counts and a stats page) |
 | `docs/MAINTAINING.md` | Notes for the official app's maintainer |
 
 ## Contributing

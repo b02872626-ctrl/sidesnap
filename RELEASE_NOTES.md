@@ -3,6 +3,10 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.6
+- Scroll snap (⌥⇧L, or Scroll Snap in the menu): drag over a page or list that scrolls, and Sidesnap scrolls it for you and stitches one long screenshot. Click or press Esc to stop early.
+- Scroll snap asks for the Accessibility permission the first time you use it, so it can scroll the area you picked. Nothing else needs it.
+
 ## 1.0.5
 - With a second display to the right, the edge tab now docks on the screen whose right edge is free, so its hidden card no longer peeks onto the other display. It moves by itself when you plug in, remove or rearrange displays.
 

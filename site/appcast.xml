@@ -6,15 +6,16 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.5</title>
-      <pubDate>Wed, 02 Dec 2026 14:42:49 +0000</pubDate>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>1.0.5</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.6</title>
+      <pubDate>Sat, 12 Dec 2026 20:04:08 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>With a second display to the right, the edge tab now docks on the screen whose right edge is free, so its hidden card no longer peeks onto the other display. It moves by itself when you plug in, remove or rearrange displays.</li>
+<li>Scroll snap (⌥⇧L, or Scroll Snap in the menu): drag over a page or list that scrolls, and Sidesnap scrolls it for you and stitches one long screenshot. Click or press Esc to stop early.</li>
+<li>Scroll snap asks for the Accessibility permission the first time you use it, so it can scroll the area you picked. Nothing else needs it.</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.5.dmg" type="application/octet-stream" sparkle:edSignature="xFUrRnOxEd+i2S5W1Ej3j7xDsJrStlzBY1q6tp3Z9FZVaEp3OeReQbn8hBELc19YxRtgwUc7JCKwRY1bQjGSDA==" length="2484873" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.6.dmg" type="application/octet-stream" sparkle:edSignature="ZEx4QQFZx9hwkmlW34QUNN0M6WbpTtfoWbhLCqTXg6n2VrkdjG1dKTPYia27FBS9+CRWWkwaEw27U7aOZCyqCg==" length="2518713" />
     </item>
   </channel>
 </rss>

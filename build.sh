@@ -2,15 +2,16 @@
 # Builds Sidesnap.app for this Mac with the Swift compiler that comes with
 # the command-line tools (no Xcode needed).
 #
-#   ./build.sh            -> makes build/Sidesnap.app
+#   ./build.sh            -> makes build/dev.noindex/Sidesnap.app
 #   ./build.sh --install  -> also copies it to ~/Applications and opens it
 set -euo pipefail
 cd "$(dirname "$0")"
 
 tools/fetch_sparkle.sh
 SPARKLE=Vendor/Sparkle-2.10.1
-APP="build/Sidesnap.app"
-rm -rf "$APP"
+# In a ".noindex" folder so Spotlight and Launchpad don't list a second Sidesnap.
+APP="build/dev.noindex/Sidesnap.app"
+rm -rf "$APP" build/Sidesnap.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "Building..."
@@ -21,6 +22,9 @@ swiftc -O -swift-version 5 -parse-as-library \
     Sources/Sidesnap/*.swift \
     -o "$APP/Contents/MacOS/Sidesnap"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# A test copy never offers updates: Sparkle can't replace an app in Documents,
+# and the real copy in Applications updates itself.
+[ "${1:-}" = "--install" ] || /usr/libexec/PlistBuddy -c "Set :SUEnableAutomaticChecks false" -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
 cp Resources/Sidesnap.icns "$APP/Contents/Resources/Sidesnap.icns"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"

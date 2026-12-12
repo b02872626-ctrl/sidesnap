@@ -61,7 +61,7 @@ isn't needed.
 ```bash
 git clone https://github.com/b02872626-ctrl/sidesnap.git
 cd sidesnap
-./build.sh            # makes build/Sidesnap.app
+./build.sh            # makes build/dev.noindex/Sidesnap.app
 ./build.sh --install  # also copies it to ~/Applications and opens it
 ```
 

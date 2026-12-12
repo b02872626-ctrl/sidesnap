@@ -44,6 +44,9 @@ rm -f "$OUT/Sidesnap.dmg" "$OUT/Sidesnap-$VERSION.dmg"
 hdiutil create -quiet -volname "Sidesnap" -srcfolder "$STAGE" -fs HFS+ -format UDZO \
     -imagekey zlib-level=9 -ov "$OUT/Sidesnap-$VERSION.dmg"
 cp "$OUT/Sidesnap-$VERSION.dmg" "$OUT/Sidesnap.dmg"
+# Only the disk image is kept: a loose copy of the app here would show up in
+# Spotlight as a second Sidesnap and couldn't update itself.
+rm -rf "$WORK"
 
 echo
 echo "Done: $OUT/Sidesnap.dmg (version $VERSION)"

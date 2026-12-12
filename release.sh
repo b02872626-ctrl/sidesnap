@@ -36,13 +36,8 @@ ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 tools/sign_app.sh "$APP"
 
 echo "Making the disk image..."
-STAGE="$WORK/dmg"
-mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
 rm -f "$OUT/Sidesnap.dmg" "$OUT/Sidesnap-$VERSION.dmg"
-hdiutil create -quiet -volname "Sidesnap" -srcfolder "$STAGE" -fs HFS+ -format UDZO \
-    -imagekey zlib-level=9 -ov "$OUT/Sidesnap-$VERSION.dmg"
+tools/dmg/make_dmg.sh "$APP" "$OUT/Sidesnap-$VERSION.dmg"      # the designed installer window
 cp "$OUT/Sidesnap-$VERSION.dmg" "$OUT/Sidesnap.dmg"
 # Only the disk image is kept: a loose copy of the app here would show up in
 # Spotlight as a second Sidesnap and couldn't update itself.

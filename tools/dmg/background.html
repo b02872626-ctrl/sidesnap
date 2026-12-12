@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Background of the installer window (660×400). Render with tools/dmg/make_background.sh.
+     Icons sit at (180, 210) and (480, 210); Finder draws them and their names on top.
+     The brand gradient keeps Finder's names readable in both light mode (black) and dark mode (white). -->
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;width:660px;height:400px;overflow:hidden}
+  body{background:linear-gradient(115deg,#2f6fe4 0%,#6a5cf6 55%,#a855f7 100%);font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;color:#fff;position:relative}
+  .glow{position:absolute;inset:0;background:radial-gradient(60% 70% at 50% 40%,rgba(255,255,255,.18),transparent 70%)}
+  h1{position:absolute;top:44px;left:0;right:0;margin:0;text-align:center;font-size:26px;font-weight:700;letter-spacing:-.02em}
+  p{position:absolute;top:84px;left:0;right:0;margin:0;text-align:center;font-size:14px;color:rgba(255,255,255,.8)}
+  .well{position:absolute;top:150px;width:128px;height:128px;border-radius:30px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .arrow{position:absolute;left:262px;top:196px;width:136px;height:28px}
+  .foot{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:11.5px;color:rgba(255,255,255,.6)}
+</style></head><body>
+  <div class="glow"></div>
+  <h1>Drag Sidesnap into Applications</h1>
+  <p>Then open it from Applications. It updates itself from there.</p>
+  <div class="well" style="left:116px"></div><div class="well" style="left:416px"></div>
+  <svg class="arrow" viewBox="0 0 136 28"><path d="M4 14h112" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 10" opacity=".9"/><path d="M114 4l14 10-14 10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="foot">Free and open source · sidesnap.typewellapp.workers.dev</div>
+</body></html>

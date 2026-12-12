@@ -62,13 +62,14 @@ enum Prefs {
     // MARK: Shortcuts
 
     enum Action: String, CaseIterable {
-        case area, window, full, text
+        case area, window, full, text, scroll
         var title: String {
             switch self {
             case .area: return "Capture area"
             case .window: return "Capture window"
             case .full: return "Capture full screen"
             case .text: return "Copy text or QR from an area"
+            case .scroll: return "Scroll snap (long screenshot)"
             }
         }
         var defaultCombo: KeyCombo {
@@ -80,6 +81,7 @@ enum Prefs {
             case .window: return KeyCombo(keyCode: UInt32(kVK_ANSI_2), mods: mods, char: "2")
             case .full: return KeyCombo(keyCode: UInt32(kVK_ANSI_S), mods: [.option], char: "S")
             case .text: return KeyCombo(keyCode: UInt32(kVK_ANSI_T), mods: [.option, .shift], char: "T")
+            case .scroll: return KeyCombo(keyCode: UInt32(kVK_ANSI_L), mods: [.option, .shift], char: "L")
             }
         }
     }

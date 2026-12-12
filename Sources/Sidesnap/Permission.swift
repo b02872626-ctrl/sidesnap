@@ -13,6 +13,22 @@ enum Permission {
         NSWorkspace.shared.open(url)
     }
 
+    /// Accessibility, needed only by Scroll snap to scroll other apps.
+    static var canScroll: Bool { AXIsProcessTrusted() }
+
+    /// Explains why, then shows macOS's own prompt and the Accessibility page.
+    static func askToScroll() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Let Sidesnap scroll for you"
+        alert.informativeText = "Scroll snap scrolls the area you pick and stitches one long screenshot. macOS asks you to allow this under Privacy & Security › Accessibility. Sidesnap only uses it to scroll during a Scroll snap; everything else works without it."
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Not Now")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
     /// Shown when a capture shortcut is pressed without access, so nothing
     /// blank ever lands on the shelf.
     static func showMissingAlert() {

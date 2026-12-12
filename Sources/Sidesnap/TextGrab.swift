@@ -60,9 +60,12 @@ enum TextHUD {
     private static var panel: NSPanel?
     private static var hideWork: DispatchWorkItem?
 
-    static func show(_ title: String, detail: String?, near rect: NSRect) {
+    /// `hold` keeps it up until `hide()` (Scroll snap's progress). It then sits
+    /// below the status-bar level, so the captures leave it out.
+    static func show(_ title: String, detail: String?, near rect: NSRect, hold: Bool = false) {
         let p = panel ?? make()
         panel = p
+        p.level = hold ? .floating : .statusBar
         p.contentView = NSHostingView(rootView: HUDView(title: title, detail: detail))
         let size = p.contentView!.fittingSize
         let screen = NSScreen.screens.first { $0.frame.intersects(rect) } ?? NSScreen.main ?? NSScreen.screens[0]
@@ -70,17 +73,24 @@ enum TextHUD {
         if origin.y < screen.visibleFrame.minY + 8 { origin.y = rect.maxY + 12 }
         origin.x = min(max(origin.x, screen.visibleFrame.minX + 8), screen.visibleFrame.maxX - size.width - 8)
         p.setFrame(NSRect(origin: origin, size: size), display: true)
-        p.alphaValue = 0
+        let shown = p.isVisible && p.alphaValue > 0.9
+        if !shown { p.alphaValue = 0 }
         p.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.15; p.animator().alphaValue = 1 }
+        if !shown { NSAnimationContext.runAnimationGroup { $0.duration = 0.15; p.animator().alphaValue = 1 } }
 
         hideWork?.cancel()
+        if hold { return }
         let work = DispatchWorkItem {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; p.animator().alphaValue = 0 },
                                                  completionHandler: { p.orderOut(nil) })
         }
         hideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: work)
+    }
+
+    static func hide() {
+        hideWork?.cancel()
+        panel?.orderOut(nil)
     }
 
     private static func make() -> NSPanel {

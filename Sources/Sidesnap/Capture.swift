@@ -2,7 +2,8 @@ import AppKit
 import ScreenCaptureKit
 
 /// .text: pick an area, copy the words (or a QR code's link) in it, keep nothing.
-enum CaptureMode { case area, window, full, text }
+/// .scroll: pick an area, Sidesnap scrolls it and stitches one long image (ScrollSnap).
+enum CaptureMode { case area, window, full, text, scroll }
 
 /// A window on screen that can be captured, in AppKit (bottom-left) coordinates.
 struct ScreenWindow {
@@ -28,13 +29,14 @@ final class CaptureController {
     }
 
     func start(_ mode: CaptureMode) {
-        guard overlays.isEmpty, MenuIcon.shared.state != .capturing else { return }
+        guard overlays.isEmpty, MenuIcon.shared.state != .capturing, !ScrollSnap.isRunning else { return }
         guard Permission.hasAccess else { Permission.showMissingAlert(); return }
+        if mode == .scroll && !Permission.canScroll { Permission.askToScroll(); return }
         switch mode {
         case .full:
             let screen = Self.screenUnderMouse()
             grabArea(screen.frame, on: screen, kind: "Screen", title: "Full screen")
-        case .area, .window, .text:
+        case .area, .window, .text, .scroll:
             pickingMode = mode
             showPicker(mode)
         }
@@ -90,6 +92,18 @@ final class CaptureController {
             break
         case let .area(rect, screen) where pickingMode == .text:
             grabText(rect, on: screen, still: still(rect, screen))
+        case let .area(rect, screen) where pickingMode == .scroll:
+            let app = Self.onScreenWindows().first { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }?.appName
+            Task { @MainActor in
+                MenuIcon.shared.state = .capturing
+                let result = await ScrollSnap.run(rect, on: screen) { [weak self] r, s in
+                    guard let self else { throw CancellationError() }
+                    return try await self.pixels(of: r, on: s)
+                }
+                MenuIcon.shared.state = .ready
+                if let (image, kind) = result { self.deliver(image, kind: kind, title: app ?? "Screenshot", from: rect) }
+                else { NSSound.beep() }
+            }
         case let .area(rect, screen):
             let app = Self.onScreenWindows().first { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }?.appName
             grabArea(rect, on: screen, kind: "Area", title: app ?? "Screenshot", still: still(rect, screen))
@@ -313,7 +327,7 @@ final class SelectionView: NSView {
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { done(.cancelled) } // Esc
-        if event.keyCode == 49 && mode != .text {   // Space switches area ↔ window, like macOS
+        if event.keyCode == 49 && mode != .text && mode != .scroll {   // Space switches area ↔ window, like macOS
             mode = mode == .area ? .window : .area
             start = nil; current = nil; hovered = nil
             if mode == .window { updateHover(NSEvent.mouseLocation) }
@@ -380,7 +394,8 @@ final class SelectionView: NSView {
             NSColor.controlAccentColor.setStroke(); path.stroke()
         }
         if screen.frame.contains(NSEvent.mouseLocation) {
-            drawHint(mode == .text ? "Select the text or QR code to copy   ·   Esc to cancel"
+            drawHint(mode == .scroll ? "Drag over the part that scrolls   ·   Sidesnap scrolls it for you   ·   Esc to cancel"
+                     : mode == .text ? "Select the text or QR code to copy   ·   Esc to cancel"
                      : mode == .area ? "Drag to select an area   ·   Space for a window   ·   Esc to cancel"
                                    : "Click a window to capture it   ·   Space for an area   ·   Esc to cancel")
         }

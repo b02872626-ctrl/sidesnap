@@ -1,0 +1,125 @@
+import AppKit
+
+/// Scroll snap: scrolls a chosen area by itself and stitches one tall image.
+///
+/// Sidesnap sends scroll-wheel events to the area (this needs the
+/// Accessibility permission), captures it after each step and keeps only the
+/// rows that scrolled into view (see Stitch). It stops when the page stops
+/// moving, when you click or press Esc, or at the size limit.
+@MainActor
+final class ScrollSnap {
+    private static var running: ScrollSnap?
+    nonisolated(unsafe) private(set) static var isRunning = false     // read from the shortcut handler, set on main
+
+    private let rect: NSRect
+    private let screen: NSScreen
+    private let grab: (NSRect, NSScreen) async throws -> CGImage
+    private var stopped = false
+    private var monitors: [Any] = []
+
+    /// About 20,000 pixels tall, or less for very wide areas, so memory stays sane.
+    private static let maxPixels = 120_000_000
+    private static let maxHeight = 20_000
+    private static let maxSteps = 120
+
+    private init(rect: NSRect, screen: NSScreen, grab: @escaping (NSRect, NSScreen) async throws -> CGImage) {
+        self.rect = rect
+        self.screen = screen
+        self.grab = grab
+    }
+
+    /// Runs one Scroll snap and hands back the stitched image (nil if nothing was captured).
+    static func run(_ rect: NSRect, on screen: NSScreen,
+                    grab: @escaping (NSRect, NSScreen) async throws -> CGImage) async -> (CGImage, String)? {
+        guard running == nil else { return nil }
+        let snap = ScrollSnap(rect: rect, screen: screen, grab: grab)
+        running = snap
+        isRunning = true
+        defer { running = nil; isRunning = false }
+        return await snap.go()
+    }
+
+    private func go() async -> (CGImage, String)? {
+        let mouseBefore = NSEvent.mouseLocation
+        startListening()
+        defer {
+            monitors.forEach(NSEvent.removeMonitor)
+            TextHUD.hide()
+            CGWarpMouseCursorPosition(cg(mouseBefore))
+        }
+        try? await Task.sleep(nanoseconds: 150_000_000)             // let the picker fade and the app come forward
+        guard let first = try? await grab(rect, screen), var prevRows = rows(first) else { return nil }
+        let limit = min(Self.maxHeight, Self.maxPixels / max(1, first.width))
+        var parts: [(CGImage, Int)] = []
+        var height = first.height
+        var note: String? = nil
+        var stuck = 0
+
+        progress(1)
+        for _ in 0..<Self.maxSteps where !stopped {
+            scroll(by: rect.height * 0.6)
+            try? await Task.sleep(nanoseconds: stuck == 0 ? 320_000_000 : 700_000_000)   // smooth scrolling settles
+            if stopped { break }
+            guard let next = try? await grab(rect, screen), let nextRows = rows(next) else { break }
+            switch Stitch.match(prevRows, nextRows) {
+            case .same:
+                stuck += 1
+                if stuck >= 2 { stopped = true }        // twice in a row: that's the bottom (or it can't scroll)
+                if parts.isEmpty && stuck >= 2 { note = "This area didn't scroll" }
+            case let .moved(n):
+                stuck = 0
+                let take = min(n, limit - height)
+                if take > 0 { parts.append((next, take)); height += take }
+                prevRows = nextRows
+                progress(parts.count + 1)
+                if height >= limit { note = "Stopped at the size limit"; stopped = true }
+            case .lost:
+                note = "Stopped: the page jumped too far to line up"
+                stopped = true
+            }
+        }
+        if let note { TextHUD.show(note, detail: parts.isEmpty ? "Saved what was on screen." : nil, near: rect) }
+        guard let image = parts.isEmpty ? first : Stitch.join(first, parts) else { return nil }
+        return (image, parts.isEmpty ? "Area" : "Scroll")
+    }
+
+    // MARK: Pieces
+
+    private func rows(_ image: CGImage) -> Stitch.Rows? {
+        Stitch.rows(of: image, ignoringRight: Int(18 * screen.backingScaleFactor))
+    }
+
+    private func progress(_ screens: Int) {
+        TextHUD.show(screens == 1 ? "Scrolling…" : "Scrolling… \(screens) screens",
+                     detail: "Click or press Esc to stop", near: rect, hold: true)
+    }
+
+    /// Esc or any click stops it and keeps what's been captured so far.
+    private func startListening() {
+        let stop: (NSEvent) -> Void = { [weak self] e in
+            if e.type == .keyDown && e.keyCode != 53 { return }
+            Task { @MainActor in self?.stopped = true }
+        }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown], handler: stop) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown], handler: { stop($0); return nil }) { monitors.append(m) }
+    }
+
+    /// Scrolls the content under the middle of the area down by about `points`,
+    /// in small steps so apps with smooth scrolling follow along.
+    private func scroll(by points: CGFloat) {
+        let p = cg(NSPoint(x: rect.midX, y: rect.midY))
+        CGWarpMouseCursorPosition(p)                                 // scroll goes to what's under the pointer
+        let steps = 8
+        for _ in 0..<steps {
+            guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                  wheel1: Int32(-(points / CGFloat(steps)).rounded()), wheel2: 0, wheel3: 0) else { continue }
+            e.location = p
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// AppKit's bottom-left global coordinates to CoreGraphics' top-left ones.
+    private func cg(_ p: NSPoint) -> CGPoint {
+        CGPoint(x: p.x, y: (NSScreen.screens.first?.frame.height ?? 0) - p.y)
+    }
+}

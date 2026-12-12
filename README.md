@@ -16,8 +16,9 @@ brew install --cask b02872626-ctrl/tap/sidesnap
 (Homebrew asks you to trust casks from outside its main list once.)
 
 - **⌥⇧S** select an area (press Space to pick a window instead), **⌥S** the
-  whole screen, **⌥⇧T** copy the text or QR link in an area. You can change
-  them in Settings.
+  whole screen, **⌥⇧T** copy the text or QR link in an area, **⌥⇧L** Scroll
+  snap: pick an area and Sidesnap scrolls it for you, stitching one long
+  screenshot. You can change them in Settings.
 - A small card in the corner after each capture: click to copy again, drag
   it anywhere, or let it tuck into the shelf by itself.
 - The shelf: point at the right edge of the screen to fan out your recent
@@ -38,6 +39,10 @@ Requires macOS 14 or later. Apple silicon and Intel.
 - **Reading the text in screenshots** (for search and Copy Text) happens on
   your Mac with Apple's Vision framework (`TextGrab.swift`). You can turn it
   off in Settings › Privacy.
+- **Accessibility permission is asked for only by Scroll snap**, the first
+  time you use it, so Sidesnap can send scroll events to the area you picked
+  (`ScrollSnap.swift`). Nothing else uses it, and everything else works
+  without it.
 - **Pause Shelf History** (in the menu) copies captures to the clipboard and
   keeps nothing.
 - **The only network request is the update check:** once a day (you can turn
@@ -93,6 +98,8 @@ share your version with other people:
 |---|---|
 | `Sources/Sidesnap/App.swift` | App entry, the menu-bar menu, wiring |
 | `Sources/Sidesnap/Capture.swift` | Area, window and full-screen capture (ScreenCaptureKit) |
+| `Sources/Sidesnap/ScrollSnap.swift` | Scroll snap: scrolls an area and captures each step |
+| `Sources/Sidesnap/Stitch.swift` | Lines up the steps and joins them (self-check: `tools/check_stitch.sh`) |
 | `Sources/Sidesnap/HotKeys.swift` | Global shortcuts (no Accessibility permission needed) |
 | `Sources/Sidesnap/CornerCard.swift` | The card shown after a capture |
 | `Sources/Sidesnap/EdgeTab.swift` | The shelf at the right screen edge |

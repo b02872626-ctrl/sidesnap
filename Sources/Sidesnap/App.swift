@@ -77,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Capture Window", #selector(captureWindow), combo: Prefs.combo(.window)))
         menu.addItem(item("Capture Full Screen", #selector(captureFull), combo: Prefs.combo(.full)))
         menu.addItem(item("Copy Text from Area", #selector(captureText), combo: Prefs.combo(.text)))
-        if !Prefs.enabled { menu.items.suffix(4).forEach { $0.isEnabled = false } }
+        menu.addItem(item("Scroll Snap", #selector(captureScroll), combo: Prefs.combo(.scroll)))
+        if !Prefs.enabled { menu.items.suffix(5).forEach { $0.isEnabled = false } }
         menu.addItem(.separator())
         let pause = item("Pause Shelf History", #selector(togglePause))
         pause.state = Prefs.pauseHistory ? .on : .off
@@ -135,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func captureWindow() { AppHub.shared.capture.start(.window) }
     @objc private func captureFull() { AppHub.shared.capture.start(.full) }
     @objc private func captureText() { AppHub.shared.capture.start(.text) }
+    @objc private func captureScroll() { AppHub.shared.capture.start(.scroll) }
     @objc private func allowAccess() { Permission.openSettings() }
     @objc private func showWelcome() { AppHub.shared.showFirstRun() }
     @objc private func showSettings() { AppHub.shared.showSettings() }
@@ -186,6 +188,7 @@ final class AppHub {
         hotKeys.register(id: 2, combo: Prefs.combo(.window)) { [weak self] in self?.capture.start(.window) }
         hotKeys.register(id: 3, combo: Prefs.combo(.full)) { [weak self] in self?.capture.start(.full) }
         hotKeys.register(id: 4, combo: Prefs.combo(.text)) { [weak self] in self?.capture.start(.text) }
+        hotKeys.register(id: 5, combo: Prefs.combo(.scroll)) { [weak self] in self?.capture.start(.scroll) }
     }
 
     func enabledChanged() {

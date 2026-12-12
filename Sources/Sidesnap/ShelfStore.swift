@@ -5,7 +5,7 @@ import Vision
 struct ShelfItem: Codable, Identifiable, Equatable {
     let id: UUID
     let date: Date
-    let kind: String      // "Area", "Window" or "Screen"
+    let kind: String      // "Area", "Window", "Screen" or "Scroll"
     let fileName: String
     var title: String
     var text: String?     // words read from the image on this Mac; nil until read

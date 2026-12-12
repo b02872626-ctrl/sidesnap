@@ -257,6 +257,31 @@ function bars(series, layers, label) {
     <div class="axis"><span>${fmtDay(series[0].day)}</span><span>Today</span></div>`;
 }
 
+// A line graph for one field over the last 30 days, with a 7-day average.
+// Today is still counting, so its point is hollow and the last segment dashed.
+function lineChart(series, field, label) {
+  const W = 940, H = 230, L = 40, R = 16, T = 14, B = 28, iw = W - L - R, ih = H - T - B;
+  const vals = series.map((d) => d[field]);
+  const step = (m) => { const p = Math.pow(10, Math.floor(Math.log10(m))); return [1, 2, 5, 10].map((k) => k * p).find((s) => m / s <= 4); };
+  const top = Math.max(4, ...vals), st = step(top), max = Math.ceil(top / st) * st;
+  const x = (i) => L + (i / (series.length - 1)) * iw, y = (v) => T + ih - (v / max) * ih;
+  const pts = vals.map((v, i) => [x(i), y(v)]);
+  const path = (list) => list.map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)},${b.toFixed(1)}`).join("");
+  const done = pts.slice(0, -1), last = pts[pts.length - 1];
+  const avg = vals.map((_, i) => i < 6 ? null : vals.slice(i - 6, i + 1).reduce((a, b) => a + b, 0) / 7);
+  const avgPts = avg.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean).slice(0, -1);
+  let grid = "";
+  for (let v = 0; v <= max; v += st) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="gl"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${num(v)}</text>`;
+  const xl = [0, 7, 14, 21, 29].map((i) => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === 29 ? "end" : "middle"}">${i === 29 ? "Today" : esc(fmtDay(series[i].day))}</text>`).join("");
+  const dots = pts.map(([a, b], i) => `<circle cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" r="${i === 29 ? 4.5 : 3}" class="${i === 29 ? "dot now" : "dot"}"><title>${esc(fmtDay(series[i].day))}: ${num(vals[i])}${i === 29 ? " so far" : ""}</title></circle>`).join("");
+  const area = `${path(done)}L${done[done.length - 1][0].toFixed(1)},${(T + ih).toFixed(1)}L${L},${(T + ih).toFixed(1)}Z`;
+  return `<svg class="lc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+    <defs><linearGradient id="lcfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient></defs>
+    ${grid}${xl}<path d="${area}" fill="url(#lcfill)"/>
+    ${avgPts.length > 1 ? `<path d="${path(avgPts)}" class="avg"/>` : ""}
+    <path d="${path(done)}" class="ln"/><path d="${path([done[done.length - 1], last])}" class="ln part"/>${dots}</svg>`;
+}
+
 function list(items, name, empty) {
   if (!items.length) return `<p class="empty-note">${empty}</p>`;
   const max = Math.max(...items.map((i) => i.count)), total = items.reduce((a, i) => a + i.count, 0);
@@ -310,6 +335,17 @@ function renderAdmin(s) {
   .legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; vertical-align:0; }
   .legend i.blue { background:var(--blue); } .legend i.orange { background:var(--orange); } .legend i.gray { background:var(--gray); }
   .axis { display:flex; justify-content:space-between; margin-top:6px; font-size:11.5px; color:var(--text3); }
+  .lc { margin-top:10px; }
+  .lc text { font-size:11.5px; fill:var(--text3); font-variant-numeric:tabular-nums; }
+  .lc .gl { stroke:var(--line); stroke-width:1; }
+  .lc .ln { fill:none; stroke:var(--green); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+  .lc .ln.part { stroke-dasharray:4 5; }
+  .lc .avg { fill:none; stroke:var(--text3); stroke-width:1.5; stroke-dasharray:2 5; stroke-linecap:round; }
+  .lc .dot { fill:var(--green); stroke:var(--card); stroke-width:2; } .lc .dot.now { fill:var(--card); stroke:var(--green); stroke-width:2.5; }
+  .lc .s1 { stop-color:var(--green); stop-opacity:.22; } .lc .s2 { stop-color:var(--green); stop-opacity:0; }
+  .head-row { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .big-now { text-align:right; } .big-now strong { display:block; font-size:30px; letter-spacing:-.04em; line-height:1.1; font-variant-numeric:tabular-nums; } .big-now span { font-size:12px; color:var(--text3); }
+  .legend i.line { width:14px; height:2.5px; border-radius:2px; background:var(--green); vertical-align:3px; } .legend i.avgk { width:14px; height:0; border-top:2px dotted var(--text3); background:none; vertical-align:3px; }
   .list { list-style:none; margin:0; padding:0; display:grid; gap:5px; }
   .list li { position:relative; display:flex; justify-content:space-between; gap:10px; padding:6px 10px; border-radius:8px; font-size:13.5px; overflow:hidden; }
   .list .fill { position:absolute; inset:0 auto 0 0; background:var(--fill); border-radius:8px; }
@@ -343,6 +379,12 @@ function renderAdmin(s) {
       <div class="more">Today so far <b>${num(s.today.checks)}</b><br>7-day average <b>${num(avg7)}</b> a day</div></div>
   </div>
 
+  <section class="panel" style="margin-top:12px">
+    <div class="head-row"><div><h2>Active users</h2><p class="hint">Macs running Sidesnap, from the app's daily update check, last 30 days</p>
+      ${legend([["line", "Active Macs"], ["avgk", "7-day average"]])}</div>
+      <div class="big-now"><strong>${num(s.yesterday.checks)}</strong><span>yesterday · ${num(avg7)} a day on average</span></div></div>
+    ${lineChart(s.series, "checks", "Active Macs per day, last 30 days")}</section>
+
   <div class="grid2">
     <section class="panel"><h2>Visits</h2><p class="hint">Homepage views per day, last 30 days</p>
       ${bars(s.series, [["views", "violet", "visits"]], "Visits per day, last 30 days")}</section>
@@ -351,15 +393,13 @@ function renderAdmin(s) {
   </div>
 
   <div class="grid2">
-    <section class="panel"><h2>Active Macs</h2><p class="hint">The app's daily update check, per day</p>
-      ${bars(s.series, [["checks", "green", "active Macs"]], "Active Macs per day, last 30 days")}</section>
     <section class="panel"><h2>Updates installed</h2><p class="hint">Existing users moving to a new version, per day</p>
       ${bars(s.series, [["update", "blue", "updates"]], "In-app updates per day, last 30 days")}</section>
-  </div>
-
-  <div class="grid3">
     <section class="panel"><h2>App versions</h2><p class="hint">Share of update checks, last 7 days</p>
       ${list(s.versions7, (v) => esc(v === "unknown" ? "Unknown" : "Sidesnap " + v), "No update checks yet.")}</section>
+  </div>
+
+  <div class="grid2">
     <section class="panel"><h2>Where visitors come from</h2><p class="hint">Referring site, last 30 days</p>
       ${list(s.referrers30, (r) => esc(r === "direct" ? "Direct or unknown" : r), "No visits counted yet.")}</section>
     <section class="panel"><h2>Countries</h2><p class="hint">Visits, last 30 days</p>

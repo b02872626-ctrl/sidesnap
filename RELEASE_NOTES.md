@@ -3,6 +3,9 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.10
+- Scroll snap now works when you drag the area with a trackpad. Before, it stopped after one screen with "the page jumped too far to line up".
+
 ## 1.0.9
 - Scroll snap no longer stops with "the page jumped too far to line up": it waits for the screen to settle before it starts.
 - Screenshots on the shelf can be clicked and dragged anywhere on the card while it slides out under the pointer. Before, its left edge didn't respond.

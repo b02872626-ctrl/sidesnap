@@ -32,7 +32,9 @@ final class ScrollSnap {
     static func run(_ rect: NSRect, on screen: NSScreen,
                     grab: @escaping (NSRect, NSScreen) async throws -> CGImage) async -> (CGImage, String)? {
         guard running == nil else { return nil }
-        let snap = ScrollSnap(rect: rect, screen: screen, grab: grab)
+        // Whole points (so whole pixels): a trackpad drag ends between pixels, and a
+        // fractional area gets resampled differently in every capture, so no row matches.
+        let snap = ScrollSnap(rect: rect.integral, screen: screen, grab: grab)
         running = snap
         isRunning = true
         defer { running = nil; isRunning = false }

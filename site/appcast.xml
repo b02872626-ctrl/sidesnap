@@ -6,16 +6,16 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.8</title>
-      <pubDate>Mon, 14 Dec 2026 12:43:11 +0000</pubDate>
-      <sparkle:version>10</sparkle:version>
-      <sparkle:shortVersionString>1.0.8</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.9</title>
+      <pubDate>Mon, 14 Dec 2026 13:41:51 +0000</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.0.9</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>Scroll snap works in apps that are slow to redraw while scrolling, like Dia and Telegram. Before, it could stop after one screen.</li>
-<li>When Scroll snap stops on its own, the note saying why now stays on screen.</li>
+<li>Scroll snap no longer stops with "the page jumped too far to line up": it waits for the screen to settle before it starts.</li>
+<li>Screenshots on the shelf can be clicked and dragged anywhere on the card while it slides out under the pointer. Before, its left edge didn't respond.</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.8.dmg" type="application/octet-stream" sparkle:edSignature="pqBFT4gZ8nu6VkTkd/sMoeqwoMAZAZKgFhlREdjmAc2U/PeR76JfEZCGT4qXiFWg7twQtcQZQjzvkhxkjqfzCg==" length="3088598" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.9.dmg" type="application/octet-stream" sparkle:edSignature="zXinV5iyl3vb4DRySHzyyG/eoPMkC2J1myb+ChJs2DBH648Xisxn9g4SOqthcTw/YfHehztN8nHH6Qqi7WkHDA==" length="3090749" />
     </item>
   </channel>
 </rss>

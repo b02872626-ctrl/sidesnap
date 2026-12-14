@@ -3,6 +3,10 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.8
+- Scroll snap works in apps that are slow to redraw while scrolling, like Dia and Telegram. Before, it could stop after one screen.
+- When Scroll snap stops on its own, the note saying why now stays on screen.
+
 ## 1.0.7
 - A new installer window: open the download and drag Sidesnap into Applications, as the window shows. From there it keeps itself up to date.
 

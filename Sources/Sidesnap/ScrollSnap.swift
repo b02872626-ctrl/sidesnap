@@ -41,10 +41,11 @@ final class ScrollSnap {
 
     private func go() async -> (CGImage, String)? {
         let mouseBefore = NSEvent.mouseLocation
+        var note: String? = nil
         startListening()
         defer {
             monitors.forEach(NSEvent.removeMonitor)
-            TextHUD.hide()
+            if note == nil { TextHUD.hide() }                        // a note replaces the progress panel; leave it up
             CGWarpMouseCursorPosition(cg(mouseBefore))
         }
         try? await Task.sleep(nanoseconds: 150_000_000)             // let the picker fade and the app come forward
@@ -52,19 +53,27 @@ final class ScrollSnap {
         let limit = min(Self.maxHeight, Self.maxPixels / max(1, first.width))
         var parts: [(CGImage, Int)] = []
         var height = first.height
-        var note: String? = nil
         var stuck = 0
 
         progress(1)
         for _ in 0..<Self.maxSteps where !stopped {
             scroll(by: rect.height * 0.6)
-            try? await Task.sleep(nanoseconds: stuck == 0 ? 320_000_000 : 700_000_000)   // smooth scrolling settles
+            // Apps show the move at different speeds (Dia can take most of a second),
+            // so look again every 150 ms for up to 1.2 s before calling it stuck.
+            var next: CGImage?, nextRows: Stitch.Rows?, found = Stitch.Match.same
+            for _ in 0..<8 where !stopped {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                guard let img = try? await grab(rect, screen), let r = rows(img) else { break }
+                next = img; nextRows = r
+                found = Stitch.match(prevRows, r)
+                if found != .same { break }
+            }
             if stopped { break }
-            guard let next = try? await grab(rect, screen), let nextRows = rows(next) else { break }
-            switch Stitch.match(prevRows, nextRows) {
+            guard let next, let nextRows else { break }
+            switch found {
             case .same:
                 stuck += 1
-                if stuck >= 2 { stopped = true }        // twice in a row: that's the bottom (or it can't scroll)
+                if stuck >= 2 { stopped = true }        // still nothing after two tries: the bottom (or it can't scroll)
                 if parts.isEmpty && stuck >= 2 { note = "This area didn't scroll" }
             case let .moved(n):
                 stuck = 0

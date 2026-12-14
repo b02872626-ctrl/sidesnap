@@ -48,8 +48,18 @@ final class ScrollSnap {
             if note == nil { TextHUD.hide() }                        // a note replaces the progress panel; leave it up
             CGWarpMouseCursorPosition(cg(mouseBefore))
         }
+        CGWarpMouseCursorPosition(cg(NSPoint(x: rect.midX, y: rect.midY)))   // hover effects show up before the first capture
         try? await Task.sleep(nanoseconds: 150_000_000)             // let the picker fade and the app come forward
-        guard let first = try? await grab(rect, screen), var prevRows = rows(first) else { return nil }
+        guard var first = try? await grab(rect, screen), var prevRows = rows(first) else { return nil }
+        // The app you picked from turns active again just now (its selection colours change)
+        // and the pointer's hover effects appear: start from a picture that has stopped changing.
+        for _ in 0..<6 {
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            guard let img = try? await grab(rect, screen), let r = rows(img) else { break }
+            let settled = r.hash == prevRows.hash
+            first = img; prevRows = r
+            if settled { break }
+        }
         let limit = min(Self.maxHeight, Self.maxPixels / max(1, first.width))
         var parts: [(CGImage, Int)] = []
         var height = first.height

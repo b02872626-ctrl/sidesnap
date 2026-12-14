@@ -3,6 +3,10 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.9
+- Scroll snap no longer stops with "the page jumped too far to line up": it waits for the screen to settle before it starts.
+- Screenshots on the shelf can be clicked and dragged anywhere on the card while it slides out under the pointer. Before, its left edge didn't respond.
+
 ## 1.0.8
 - Scroll snap works in apps that are slow to redraw while scrolling, like Dia and Telegram. Before, it could stop after one screen.
 - When Scroll snap stops on its own, the note saying why now stays on screen.

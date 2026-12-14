@@ -588,6 +588,9 @@ struct FanItem: View {
         .padding(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 10))
         .frame(width: EdgeTabController.itemWidth, height: EdgeTabController.itemHeight)
         .background(BlurBackground(cornerRadius: 12, corners: hover ? allCorners : leftRounded))
+        // Before the slide below, so the click/drag layer moves with the card
+        // (an overlay added after .offset stays where the card was: dead spots).
+        .overlay(ThumbEvents(item: item, image: image, model: model, actions: actions))
         // The one under the pointer slides out past the others.
         .offset(x: hover ? -16 : 0)
         .scaleEffect(pressed ? 0.97 : (hover ? 1.04 : 1), anchor: .trailing)
@@ -598,7 +601,6 @@ struct FanItem: View {
         .animation(.easeOut(duration: 0.08), value: pressed)
         .transition(.asymmetric(insertion: .opacity,
                                 removal: .opacity.combined(with: .move(edge: .trailing))))
-        .overlay(ThumbEvents(item: item, image: image, model: model, actions: actions))
         // × to remove it from the shelf, shown while hovering. It sits above the
         // click/drag layer so it gets its own clicks.
         .overlay(alignment: .topTrailing) {

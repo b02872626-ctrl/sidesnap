@@ -6,16 +6,15 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.9</title>
-      <pubDate>Mon, 14 Dec 2026 13:41:51 +0000</pubDate>
-      <sparkle:version>11</sparkle:version>
-      <sparkle:shortVersionString>1.0.9</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.10</title>
+      <pubDate>Mon, 14 Dec 2026 13:55:00 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.0.10</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>Scroll snap no longer stops with "the page jumped too far to line up": it waits for the screen to settle before it starts.</li>
-<li>Screenshots on the shelf can be clicked and dragged anywhere on the card while it slides out under the pointer. Before, its left edge didn't respond.</li>
+<li>Scroll snap now works when you drag the area with a trackpad. Before, it stopped after one screen with "the page jumped too far to line up".</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.9.dmg" type="application/octet-stream" sparkle:edSignature="zXinV5iyl3vb4DRySHzyyG/eoPMkC2J1myb+ChJs2DBH648Xisxn9g4SOqthcTw/YfHehztN8nHH6Qqi7WkHDA==" length="3090749" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.10.dmg" type="application/octet-stream" sparkle:edSignature="223mmGyzziJO0MMA4I268FjDr096smN9im+1/XM0VEf80ysHcNJoPmlwgLK7tXbF/35xHyzwDdXyReMYFqQIDw==" length="3090685" />
     </item>
   </channel>
 </rss>

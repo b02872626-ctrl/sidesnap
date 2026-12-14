@@ -3,6 +3,9 @@
 The newest version goes on top. `./publish.sh` reads the first `## <version>`
 heading and its `- ` bullet points; they appear in the update window.
 
+## 1.0.7
+- A new installer window: open the download and drag Sidesnap into Applications, as the window shows. From there it keeps itself up to date.
+
 ## 1.0.6
 - Scroll snap (⌥⇧L, or Scroll Snap in the menu): drag over a page or list that scrolls, and Sidesnap scrolls it for you and stitches one long screenshot. Click or press Esc to stop early.
 - Scroll snap asks for the Accessibility permission the first time you use it, so it can scroll the area you picked. Nothing else needs it.

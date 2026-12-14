@@ -6,15 +6,16 @@
     <description>Sidesnap updates</description>
     <language>en</language>
     <item>
-      <title>Sidesnap 1.0.7</title>
-      <pubDate>Mon, 14 Dec 2026 09:06:34 +0000</pubDate>
-      <sparkle:version>9</sparkle:version>
-      <sparkle:shortVersionString>1.0.7</sparkle:shortVersionString>
+      <title>Sidesnap 1.0.8</title>
+      <pubDate>Mon, 14 Dec 2026 12:43:11 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.0.8</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[<ul>
-<li>A new installer window: open the download and drag Sidesnap into Applications, as the window shows. From there it keeps itself up to date.</li>
+<li>Scroll snap works in apps that are slow to redraw while scrolling, like Dia and Telegram. Before, it could stop after one screen.</li>
+<li>When Scroll snap stops on its own, the note saying why now stays on screen.</li>
 </ul>]]></description>
-      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.7.dmg" type="application/octet-stream" sparkle:edSignature="l0Y2BCBz4ivbO+Yre/lSBQVkG7joyjZ6OfRlBBV5TuofjubnEtUvkTkstYWo2kSua3/8ouN0ezjtgfTz5mOQDg==" length="3084940" />
+      <enclosure url="https://sidesnap.typewellapp.workers.dev/updates/Sidesnap-1.0.8.dmg" type="application/octet-stream" sparkle:edSignature="pqBFT4gZ8nu6VkTkd/sMoeqwoMAZAZKgFhlREdjmAc2U/PeR76JfEZCGT4qXiFWg7twQtcQZQjzvkhxkjqfzCg==" length="3088598" />
     </item>
   </channel>
 </rss>
